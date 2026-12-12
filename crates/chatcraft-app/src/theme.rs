@@ -150,10 +150,12 @@ pub fn apply(ctx: &egui::Context, kind: ThemeKind, font_scale: f32) {
     for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
         w.corner_radius = CornerRadius::same(6);
     }
+    // Buttons use weak_bg_fill; checkboxes, radio buttons and slider rails use
+    // bg_fill, which must differ from window_fill or they vanish in dialogs.
     v.widgets.inactive.weak_bg_fill = p.elevated;
-    v.widgets.inactive.bg_fill = p.elevated;
+    v.widgets.inactive.bg_fill = p.selected;
     v.widgets.hovered.weak_bg_fill = p.selected;
-    v.widgets.hovered.bg_fill = p.selected;
+    v.widgets.hovered.bg_fill = p.accent.gamma_multiply(0.45);
     v.widgets.active.weak_bg_fill = p.accent.gamma_multiply(0.6);
     v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, p.hover);
     ctx.set_visuals(v);

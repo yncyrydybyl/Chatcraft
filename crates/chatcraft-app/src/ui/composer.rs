@@ -56,7 +56,7 @@ pub fn main(app: &mut ChatApp, ui: &mut Ui, channel: &Channel) {
             let has_focus = ui.memory(|m| m.focused() == Some(ui.scope_id().with("composer-edit")));
             if has_focus {
                 ui.input_mut(|i| {
-                    if i.consume_key(Modifiers::NONE, Key::Enter) {
+                    if consume_plain_enter(i) {
                         send = true;
                     }
                     if !suggestions.is_empty() && i.consume_key(Modifiers::NONE, Key::Tab) {
@@ -119,13 +119,30 @@ pub fn main(app: &mut ChatApp, ui: &mut Ui, channel: &Channel) {
     }
 }
 
+/// Consumes an Enter press without Shift. `consume_key(Modifiers::NONE, ..)`
+/// is not enough: egui ignores extra Shift there, so Shift+Enter would send
+/// instead of starting a new line.
+fn consume_plain_enter(i: &mut egui::InputState) -> bool {
+    let pos = i.events.iter().position(|e| {
+        matches!(e, egui::Event::Key { key: Key::Enter, pressed: true, modifiers, .. }
+            if !modifiers.shift && !modifiers.alt && !modifiers.command && !modifiers.ctrl)
+    });
+    match pos {
+        Some(n) => {
+            i.events.remove(n);
+            true
+        }
+        None => false,
+    }
+}
+
 pub fn thread(app: &mut ChatApp, ui: &mut Ui, channel: &str, root: &str) {
     let p = app.palette;
     let mut send = false;
     Frame::new().fill(p.elevated).corner_radius(10).inner_margin(Margin::symmetric(8, 6)).show(ui, |ui| {
         ui.horizontal(|ui| {
             let has_focus = ui.memory(|m| m.focused() == Some(ui.scope_id().with("thread-edit")));
-            if has_focus && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter)) {
+            if has_focus && ui.input_mut(consume_plain_enter) {
                 send = true;
             }
             ui.add(
