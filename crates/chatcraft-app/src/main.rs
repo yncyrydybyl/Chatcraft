@@ -7,11 +7,14 @@
 
 mod app;
 mod fonts;
+mod bench;
+mod perf;
 mod theme;
 mod ui;
 
 #[cfg(not(target_arch = "wasm32"))]
 fn main() -> eframe::Result {
+    perf::mark_process_start();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("ChatCraft")

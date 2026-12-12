@@ -26,6 +26,14 @@ pub struct RegisterRequest {
     pub password: String,
 }
 
+/// A signed-in account the client can switch to.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccountInfo {
+    pub user_id: UserId,
+    pub homeserver: String,
+    pub display_name: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Outgoing {
     pub channel: ChannelId,
@@ -43,7 +51,12 @@ pub enum Command {
     Restore,
     Login(LoginRequest),
     Register(RegisterRequest),
+    /// Log out the active account (other saved accounts stay signed in).
     Logout,
+    /// Make another saved account active without logging anything out.
+    SwitchAccount { user_id: UserId },
+    /// Park the active account and show the login screen to add another.
+    AddAccount,
 
     /// Load older history for a channel.
     Paginate { channel: ChannelId },
@@ -92,6 +105,8 @@ pub enum Event {
     LoggedIn { me: User, device_id: String, homeserver: String },
     LoggedOut,
     LoginFailed(String),
+    /// Saved accounts and which one is active.
+    Accounts { accounts: Vec<AccountInfo>, active: Option<UserId> },
     Sync(SyncStatus),
 
     ServerUpsert(Server),
@@ -130,7 +145,10 @@ pub struct BackendHandle {
     events: Receiver<Event>,
     pub name: &'static str,
     /// For backends that run on the UI thread (demo, wasm): called on poll.
-    pump: Option<Box<dyn FnMut()>>,
+    /// Returns how many ms until it next has work, if it has any scheduled.
+    pump: Option<Box<dyn FnMut() -> Option<u64>>>,
+    /// Set by [`Self::poll`]: when a same-thread backend wants to run again.
+    pub next_wake_ms: Option<u64>,
 }
 
 impl BackendHandle {
@@ -140,16 +158,14 @@ impl BackendHandle {
     }
 
     /// Attach a function that advances a same-thread backend.
-    pub fn with_pump(mut self, pump: impl FnMut() + 'static) -> Self {
+    pub fn with_pump(mut self, pump: impl FnMut() -> Option<u64> + 'static) -> Self {
         self.pump = Some(Box::new(pump));
         self
     }
 
     /// Drain all pending events without blocking.
     pub fn poll(&mut self) -> Vec<Event> {
-        if let Some(p) = &mut self.pump {
-            p();
-        }
+        self.next_wake_ms = self.pump.as_mut().and_then(|p| p());
         let mut out = Vec::new();
         loop {
             match self.events.try_recv() {
@@ -201,5 +217,5 @@ impl Emitter {
 pub fn channel(name: &'static str, waker: Waker) -> (BackendHandle, BackendPort) {
     let (ctx, crx) = mpsc::channel();
     let (etx, erx) = mpsc::channel();
-    (BackendHandle { commands: ctx, events: erx, name, pump: None }, BackendPort { commands: crx, events: etx, waker })
+    (BackendHandle { commands: ctx, events: erx, name, pump: None, next_wake_ms: None }, BackendPort { commands: crx, events: etx, waker })
 }

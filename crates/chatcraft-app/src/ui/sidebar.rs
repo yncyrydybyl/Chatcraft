@@ -296,10 +296,10 @@ fn user_panel(app: &mut ChatApp, ui: &mut Ui) {
                 });
             }
         });
-        ui.vertical(|ui| {
+        let name_resp = ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.add_space(2.0);
-            ui.label(RichText::new(widgets::ellipsize(me.name(), 16)).strong().color(p.strong));
+            ui.label(RichText::new(format!("{} ▼", widgets::ellipsize(me.name(), 14))).strong().color(p.strong));
             let sub = match (&app.sync_label(), &me.status_msg) {
                 (Some((true, s)), _) => RichText::new(widgets::ellipsize(s, 22)).small().color(p.danger),
                 (Some((false, s)), _) => RichText::new(s).small().color(p.idle),
@@ -308,6 +308,9 @@ fn user_panel(app: &mut ChatApp, ui: &mut Ui) {
             };
             ui.label(sub);
         });
+        let name_resp = ui.interact(name_resp.response.rect, ui.scope_id().with("account-menu"), egui::Sense::click())
+            .on_hover_text("Switch account");
+        egui::Popup::menu(&name_resp).show(|ui| account_menu(app, ui, &me.id));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if widgets::icon_button(ui, &p, "⚙", "User settings", false).clicked() {
                 app.dialog = Some(Dialog::Settings {
@@ -319,4 +322,36 @@ fn user_panel(app: &mut ChatApp, ui: &mut Ui) {
         });
     });
     let _ = Color32::TRANSPARENT;
+}
+
+/// Account switcher: every saved account, plus add / log out.
+fn account_menu(app: &mut ChatApp, ui: &mut Ui, me: &str) {
+    let p = app.palette;
+    ui.set_min_width(240.0);
+    ui.label(RichText::new("ACCOUNTS").size(11.0).strong().color(p.faint));
+    for acc in app.store.accounts.clone() {
+        let active = acc.user_id == me;
+        let name = acc.display_name.clone().unwrap_or_else(|| chatcraft_core::localpart(&acc.user_id).to_owned());
+        ui.horizontal(|ui| {
+            let (rect, _) = ui.allocate_exact_size(vec2(28.0, 28.0), egui::Sense::hover());
+            widgets::paint_avatar(ui, rect, &p, &name, &acc.user_id, None, None);
+            let label = RichText::new(format!("{name}\n{}", acc.user_id)).color(if active { p.strong } else { p.text });
+            if ui.selectable_label(active, label).clicked() && !active {
+                app.switch_account(&acc.user_id);
+                ui.close();
+            }
+            if active {
+                ui.label(RichText::new("✔").color(p.online));
+            }
+        });
+    }
+    ui.separator();
+    if ui.button("➕  Add an account").clicked() {
+        app.send(Command::AddAccount);
+        ui.close();
+    }
+    if ui.button(RichText::new("🚪  Log out of this account").color(p.danger)).clicked() {
+        app.dialog = Some(Dialog::ConfirmLogout);
+        ui.close();
+    }
 }

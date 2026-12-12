@@ -75,6 +75,7 @@ pub enum SettingsTab {
     Account,
     Appearance,
     Chat,
+    Performance,
     About,
 }
 
@@ -91,6 +92,33 @@ pub enum RightPanel {
     Thread,
     Pins,
     Search,
+}
+
+/// Measured message-row heights for the virtualised timeline.
+/// Invalidated when the channel or the available width changes.
+#[derive(Default)]
+pub struct RowCache {
+    channel: String,
+    width: f32,
+    heights: HashMap<String, f32>,
+}
+
+impl RowCache {
+    pub fn prepare(&mut self, channel: &str, width: f32) {
+        if self.channel != channel || (self.width - width).abs() > 0.5 {
+            self.channel = channel.to_owned();
+            self.width = width;
+            self.heights.clear();
+        }
+    }
+
+    pub fn get(&self, id: &str) -> Option<f32> {
+        self.heights.get(id).copied()
+    }
+
+    pub fn put(&mut self, id: &str, h: f32) {
+        self.heights.insert(id.to_owned(), h);
+    }
 }
 
 pub struct Toast {
@@ -138,6 +166,9 @@ pub struct ChatApp {
     pub registered_media: HashSet<String>,
     pub picked_emoji: Option<(EmojiTarget, String)>,
     pub pending_dialog: Option<Dialog>,
+    pub row_cache: RowCache,
+    pub stats: crate::perf::Stats,
+    pub bench: Option<crate::perf::Bench>,
     seq: u64,
 }
 
@@ -184,6 +215,9 @@ impl ChatApp {
             registered_media: HashSet::new(),
             picked_emoji: None,
             pending_dialog: None,
+            row_cache: RowCache::default(),
+            stats: Default::default(),
+            bench: crate::perf::Bench::from_args(),
             seq: 0,
         };
         if app.prefs.show_members {
@@ -191,7 +225,7 @@ impl ChatApp {
         }
         // Try to resume a saved Matrix session straight away.
         #[cfg(not(target_arch = "wasm32"))]
-        if std::env::args().any(|a| a == "--demo") {
+        if std::env::args().any(|a| a == "--demo" || a == "--bench") {
             app.start_demo(&cc.egui_ctx);
         } else {
             app.start_matrix(&cc.egui_ctx);
@@ -200,6 +234,7 @@ impl ChatApp {
         }
         #[cfg(target_arch = "wasm32")]
         let _ = &cc;
+        app.stats.app_ready_ms = Some(crate::perf::since_start_ms());
         app
     }
 
@@ -257,6 +292,11 @@ impl ChatApp {
         self.editing = None;
     }
 
+    pub fn switch_account(&mut self, user_id: &str) {
+        self.login.busy = true;
+        self.send(Command::SwitchAccount { user_id: user_id.to_owned() });
+    }
+
     pub fn send(&mut self, cmd: Command) {
         if let Some(b) = &self.backend {
             b.send(cmd);
@@ -279,11 +319,15 @@ impl ChatApp {
     /// Drain backend events into the store.
     pub fn pump(&mut self, ctx: &egui::Context) {
         let events = self.backend.as_mut().map(|b| b.poll()).unwrap_or_default();
+        if let Some(ms) = self.backend.as_ref().and_then(|b| b.next_wake_ms) {
+            ctx.request_repaint_after(Duration::from_millis(ms.max(1)));
+        }
         let had_me = self.store.me.is_some();
         for ev in events {
             match &ev {
                 Event::LoginFailed(_) | Event::LoggedOut => self.login.busy = false,
                 Event::LoggedIn { .. } => self.login.busy = false,
+                Event::Sync(SyncStatus::Connecting) if self.store.me.is_none() => self.login.busy = true,
                 Event::MessageUpsert(m) if Some(&m.channel) == self.channel.as_ref() => {}
                 Event::Notice(n) if n.starts_with("open:") => {
                     let id = n["open:".len()..].to_owned();
@@ -528,6 +572,24 @@ impl ChatApp {
 
 impl eframe::App for ChatApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let started = web_time::Instant::now();
+        self.ui_inner(ui);
+        let ms = started.elapsed().as_secs_f64() * 1000.0;
+        self.stats.record(ms);
+        if self.bench.is_some() {
+            crate::bench::step(self, ui.ctx(), ms);
+        }
+    }
+
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        if self.bench.is_none() {
+            eframe::set_value(storage, "prefs", &self.prefs);
+        }
+    }
+}
+
+impl ChatApp {
+    fn ui_inner(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.pump(&ctx);
         if self.store.me.is_none() {
@@ -539,9 +601,5 @@ impl eframe::App for ChatApp {
         if self.dialog.is_none() {
             self.dialog = self.pending_dialog.take();
         }
-    }
-
-    fn save(&mut self, storage: &mut dyn eframe::Storage) {
-        eframe::set_value(storage, "prefs", &self.prefs);
     }
 }

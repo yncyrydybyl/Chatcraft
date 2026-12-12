@@ -25,11 +25,46 @@ message pane, and a member list. Underneath, everything is plain Matrix:
 
 ![Threads](docs/thread.png)
 
+## Performance (Phoenix-style goals)
+
+Discord's "Phoenix" project rewrites its client in Rust to replace Electron and React Native. Its publicly
+stated goals are faster performance and lower memory use. ChatCraft aims for the same targets: a native
+client that stays small, starts fast, and does no work when nothing changes.
+
+How it gets there:
+
+- **Virtualized timeline.** Only the rows in view (plus 400 px of overscan) are laid out each frame.
+  Off-screen rows use cached measured heights, so frame cost stays flat as history grows.
+- **Event-driven repaint.** The UI redraws only on input, backend events or a scheduled wake-up. The
+  backend says when it next needs to run instead of keeping the UI spinning.
+- **Off-thread networking.** Matrix sync, crypto and storage run on a Tokio thread. The UI thread only
+  drains a channel.
+- **Lean release build.** Thin LTO, one codegen unit, stripped binary.
+
+Measured with `chatcraft --bench 5000`: a release build under Xvfb with software OpenGL (llvmpipe), demo
+backend, 5,000 messages loaded, jumping to a random message every frame:
+
+| Metric                               | Result            |
+|--------------------------------------|-------------------|
+| Startup to first frame               | ~56–120 ms        |
+| UI time per frame, 5,000 msgs (mean) | ~1.0 ms (p95 1.5) |
+| Frames drawn while idle, 3 s         | 4                 |
+| Resident memory (RSS)                | ~126–132 MB       |
+
+A/B test with 500 messages: laying out every row costs **5.5 ms/frame**, the virtualized timeline
+**0.57 ms/frame**. With 5,000 messages the non-virtualized path did not finish 180 frames within five
+minutes. Reproduce it with `CHATCRAFT_NO_VIRTUALIZE=1 chatcraft --bench 500`. Live numbers are under
+**Settings → Performance**.
+
+These are demo-backend numbers on a headless test machine, not a like-for-like comparison with any other
+client. A Matrix account's memory use grows with its state store and crypto store.
+
 ## Run it
 
 ```sh
 cargo run --release              # log in to any Matrix homeserver
 cargo run --release -- --demo    # offline demo community, no account needed
+cargo run --release -- --bench 5000   # scripted performance report (JSON)
 ```
 
 You can also click **Try the offline demo** on the login screen. On Linux, the
@@ -80,6 +115,7 @@ native-only for now (see the roadmap).
 - Autocomplete for `@mention` and `:emoji:` (Tab), and `:shortcode:` expansion
 
 **App**
+- Multiple accounts: switch between signed-in Matrix accounts from the user panel, add another without logging out, and log out one account while keeping the rest
 - Quick switcher (Ctrl/⌘+K), Alt+↑/↓ channel navigation
 - Member list grouped by role (from power levels) and presence, with profile cards (message, mention, kick, ban)
 - Search through loaded history, in this channel or everywhere

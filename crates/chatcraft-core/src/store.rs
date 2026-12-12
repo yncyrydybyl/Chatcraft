@@ -100,6 +100,7 @@ pub struct Store {
     pub typing: HashMap<ChannelId, Vec<UserId>>,
 
     pub media: HashMap<String, MediaState>,
+    pub accounts: Vec<crate::protocol::AccountInfo>,
 
     /// Toasts waiting to be shown: (is_error, text).
     pub toasts: Vec<(bool, String)>,
@@ -162,8 +163,10 @@ impl Store {
                 self.login_error = None;
             }
             Event::LoggedOut => {
-                *self = Store { logged_out: true, ..Default::default() };
+                let accounts = std::mem::take(&mut self.accounts);
+                *self = Store { logged_out: true, accounts, ..Default::default() };
             }
+            Event::Accounts { accounts, .. } => self.accounts = accounts,
             Event::LoginFailed(e) => {
                 self.logged_out = true;
                 self.login_error = Some(e);

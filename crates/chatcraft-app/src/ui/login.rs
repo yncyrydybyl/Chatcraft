@@ -19,6 +19,23 @@ pub fn show(app: &mut ChatApp, ui: &mut Ui) {
                 });
                 ui.add_space(18.0);
 
+                // Accounts that are still signed in: one click to switch back.
+                let accounts = app.store.accounts.clone();
+                if !accounts.is_empty() {
+                    field(ui, &p, "SIGNED-IN ACCOUNTS");
+                    for acc in accounts {
+                        let name = acc.display_name.clone().unwrap_or_else(|| chatcraft_core::localpart(&acc.user_id).to_owned());
+                        let b = egui::Button::new(RichText::new(format!("{name}  ·  {}", acc.user_id)).color(p.strong))
+                            .min_size(vec2(ui.available_width(), 34.0));
+                        if ui.add_enabled(!app.login.busy, b).clicked() {
+                            app.switch_account(&acc.user_id);
+                        }
+                    }
+                    ui.add_space(6.0);
+                    ui.label(RichText::new("…or sign in to another account:").small().color(p.faint));
+                    ui.add_space(6.0);
+                }
+
                 let busy = app.login.busy;
                 ui.add_enabled_ui(!busy, |ui| {
                     field(ui, &p, "HOMESERVER");

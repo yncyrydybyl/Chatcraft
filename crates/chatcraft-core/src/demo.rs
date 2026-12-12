@@ -93,8 +93,9 @@ impl DemoBackend {
         self.queue.insert(pos, Pending { due, event });
     }
 
-    /// Process commands and deliver due simulated events.
-    pub fn pump(&mut self) {
+    /// Process commands and deliver due simulated events. Returns the delay
+    /// until the next scheduled event so the UI can sleep instead of spin.
+    pub fn pump(&mut self) -> Option<u64> {
         while let Ok(cmd) = self.port.commands.try_recv() {
             self.handle(cmd);
         }
@@ -106,15 +107,13 @@ impl DemoBackend {
             }
             self.port.emit(p.event);
         }
-        if !self.queue.is_empty() {
-            // Keep the UI ticking until the queue drains.
-            self.port.emit(Event::Sync(SyncStatus::Live));
-        }
+        self.queue.front().map(|p| p.due.saturating_sub(self.now()))
     }
 
     fn handle(&mut self, cmd: Command) {
         match cmd {
-            Command::Restore | Command::Logout => {
+            Command::SwitchAccount { .. } => self.login(),
+            Command::Restore | Command::Logout | Command::AddAccount => {
                 self.logged_in = false;
                 self.port.emit(Event::LoggedOut);
             }
@@ -344,6 +343,10 @@ impl DemoBackend {
         self.users[0].status_msg = Some("refactoring the world".into());
         self.users.push(me.clone());
 
+        self.port.emit(Event::Accounts {
+            accounts: vec![AccountInfo { user_id: ME.into(), homeserver: "chatcraft.local".into(), display_name: Some("You".into()) }],
+            active: Some(ME.into()),
+        });
         self.port.emit(Event::LoggedIn { me, device_id: "DEMODEVICE".into(), homeserver: "chatcraft.local".into() });
         self.port.emit(Event::Sync(SyncStatus::Syncing));
         for u in self.users.clone() {

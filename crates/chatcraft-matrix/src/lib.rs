@@ -56,7 +56,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 
 use chatcraft_core::model::*;
-use chatcraft_core::protocol::{self, BackendHandle, Command, Emitter, Event, Outgoing, SyncStatus, Waker};
+use chatcraft_core::protocol::{self, AccountInfo, BackendHandle, Command, Emitter, Event, Outgoing, SyncStatus, Waker};
 
 use crate::convert::Converted;
 
@@ -68,6 +68,8 @@ struct SavedSession {
     homeserver: String,
     db_path: PathBuf,
     session: MatrixSession,
+    #[serde(default)]
+    display_name: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -124,7 +126,15 @@ pub fn connect(waker: Waker, data_dir: PathBuf) -> BackendHandle {
                 while let Some(cmd) = rx.recv().await {
                     let b = backend.clone();
                     // Login/logout must be ordered; everything else runs concurrently.
-                    let ordered = matches!(cmd, Command::Restore | Command::Login(_) | Command::Register(_) | Command::Logout);
+                    let ordered = matches!(
+                        cmd,
+                        Command::Restore
+                            | Command::Login(_)
+                            | Command::Register(_)
+                            | Command::Logout
+                            | Command::SwitchAccount { .. }
+                            | Command::AddAccount
+                    );
                     let fut = async move {
                         let label = command_label(&cmd);
                         if let Err(e) = b.handle(cmd).await {
@@ -150,6 +160,8 @@ fn command_label(cmd: &Command) -> &'static str {
         Command::Login(_) => "Login",
         Command::Register(_) => "Registration",
         Command::Logout => "Logout",
+        Command::SwitchAccount { .. } => "Switching account",
+        Command::AddAccount => "Adding account",
         Command::Paginate { .. } => "Loading history",
         Command::Send(_) => "Sending",
         Command::Upload { .. } => "Upload",
@@ -177,8 +189,21 @@ fn command_label(cmd: &Command) -> &'static str {
     }
 }
 
-fn session_file(dir: &Path) -> PathBuf {
+/// Legacy single-account session file (migrated on first restore).
+fn legacy_session_file(dir: &Path) -> PathBuf {
     dir.join("session.json")
+}
+
+fn sessions_dir(dir: &Path) -> PathBuf {
+    dir.join("sessions")
+}
+
+fn session_file(dir: &Path, user_id: &str) -> PathBuf {
+    sessions_dir(dir).join(format!("{}.json", sanitize(user_id)))
+}
+
+fn active_file(dir: &Path) -> PathBuf {
+    dir.join("active-account")
 }
 
 fn sanitize(s: &str) -> String {
@@ -214,6 +239,14 @@ impl Backend {
                 Ok(())
             }
             Command::Logout => self.logout().await,
+            Command::SwitchAccount { user_id } => self.switch(&user_id).await,
+            Command::AddAccount => {
+                self.stop_current().await;
+                let _ = tokio::fs::remove_file(active_file(&self.data_dir)).await;
+                self.emit.emit(Event::LoggedOut);
+                self.emit_accounts(None).await;
+                Ok(())
+            }
             Command::Paginate { channel } => self.paginate(&channel).await,
             Command::Send(out) => {
                 let channel = out.channel.clone();
@@ -388,26 +421,99 @@ impl Backend {
             .context("connecting to homeserver")
     }
 
-    async fn restore(self: &Arc<Self>) -> Result<()> {
-        let path = session_file(&self.data_dir);
-        let Ok(text) = tokio::fs::read_to_string(&path).await else {
-            self.emit.emit(Event::LoggedOut);
-            return Ok(());
-        };
-        let saved: SavedSession = match serde_json::from_str(&text) {
-            Ok(s) => s,
-            Err(_) => {
-                self.emit.emit(Event::LoggedOut);
-                return Ok(());
+    /// All saved sessions, sorted by user id.
+    async fn saved_sessions(&self) -> Vec<SavedSession> {
+        let mut out = Vec::new();
+        if let Ok(mut rd) = tokio::fs::read_dir(sessions_dir(&self.data_dir)).await {
+            while let Ok(Some(entry)) = rd.next_entry().await {
+                if let Ok(text) = tokio::fs::read_to_string(entry.path()).await
+                    && let Ok(s) = serde_json::from_str::<SavedSession>(&text) {
+                        out.push(s);
+                    }
             }
-        };
+        }
+        out.sort_by(|a, b| a.session.meta.user_id.cmp(&b.session.meta.user_id));
+        out
+    }
+
+    async fn save_session(&self, saved: &SavedSession) -> Result<()> {
+        let uid = saved.session.meta.user_id.to_string();
+        tokio::fs::create_dir_all(sessions_dir(&self.data_dir)).await?;
+        tokio::fs::write(session_file(&self.data_dir, &uid), serde_json::to_vec_pretty(saved)?).await?;
+        tokio::fs::write(active_file(&self.data_dir), &uid).await?;
+        Ok(())
+    }
+
+    async fn emit_accounts(&self, active: Option<String>) {
+        let accounts = self
+            .saved_sessions()
+            .await
+            .into_iter()
+            .map(|s| AccountInfo {
+                user_id: s.session.meta.user_id.to_string(),
+                homeserver: s.homeserver,
+                display_name: s.display_name,
+            })
+            .collect();
+        self.emit.emit(Event::Accounts { accounts, active });
+    }
+
+    /// Stop syncing and drop the active client without logging it out.
+    async fn stop_current(&self) {
+        if let Some(t) = self.sync_task.lock().await.take() {
+            t.abort();
+        }
+        self.client.lock().await.take();
+        *self.shared.lock().await = Shared::default();
+    }
+
+    async fn restore(self: &Arc<Self>) -> Result<()> {
+        // Migrate the single-account layout.
+        let legacy = legacy_session_file(&self.data_dir);
+        if let Ok(text) = tokio::fs::read_to_string(&legacy).await {
+            if let Ok(saved) = serde_json::from_str::<SavedSession>(&text) {
+                self.save_session(&saved).await?;
+            }
+            let _ = tokio::fs::remove_file(&legacy).await;
+        }
+        let sessions = self.saved_sessions().await;
+        let active = tokio::fs::read_to_string(active_file(&self.data_dir)).await.ok();
+        let pick = active
+            .as_deref()
+            .and_then(|a| sessions.iter().position(|s| s.session.meta.user_id.as_str() == a.trim()));
+        match pick {
+            Some(i) => {
+                let saved = sessions.into_iter().nth(i).unwrap();
+                self.restore_saved(saved).await
+            }
+            None => {
+                // Saved accounts but none active (e.g. "add account" was cancelled).
+                self.emit.emit(Event::LoggedOut);
+                self.emit_accounts(None).await;
+                Ok(())
+            }
+        }
+    }
+
+    async fn restore_saved(self: &Arc<Self>, saved: SavedSession) -> Result<()> {
         self.emit.emit(Event::Sync(SyncStatus::Connecting));
+        let uid = saved.session.meta.user_id.to_string();
         let client = self.build_client(&saved.homeserver, &saved.db_path).await?;
         if let Err(e) = client.restore_session(saved.session).await {
-            self.emit.emit(Event::LoginFailed(format!("Saved session is no longer valid: {e}")));
+            self.emit.emit(Event::LoginFailed(format!("Saved session for {uid} is no longer valid: {e}")));
+            self.emit_accounts(None).await;
             return Ok(());
         }
+        tokio::fs::write(active_file(&self.data_dir), &uid).await?;
         self.start(client).await
+    }
+
+    async fn switch(self: &Arc<Self>, user_id: &str) -> Result<()> {
+        let target = self.saved_sessions().await.into_iter().find(|s| s.session.meta.user_id.as_str() == user_id);
+        let Some(saved) = target else { return Err(anyhow!("no saved session for {user_id}")) };
+        self.stop_current().await;
+        self.emit.emit(Event::LoggedOut);
+        self.restore_saved(saved).await
     }
 
     async fn login(self: &Arc<Self>, homeserver: &str, username: &str, password: &str, register: bool) -> Result<()> {
@@ -440,24 +546,33 @@ impl Backend {
             auth.login_username(&username, password).initial_device_display_name("ChatCraft").await?;
         }
         if let Some(session) = auth.session() {
-            let saved = SavedSession { homeserver: client.homeserver().to_string(), db_path, session };
-            tokio::fs::create_dir_all(&self.data_dir).await?;
-            tokio::fs::write(session_file(&self.data_dir), serde_json::to_vec_pretty(&saved)?).await?;
+            let saved = SavedSession { homeserver: client.homeserver().to_string(), db_path, session, display_name: None };
+            self.save_session(&saved).await?;
         }
         self.start(client).await
     }
 
-    async fn logout(&self) -> Result<()> {
+    async fn logout(self: &Arc<Self>) -> Result<()> {
         if let Some(t) = self.sync_task.lock().await.take() {
             t.abort();
         }
         if let Some(client) = self.client.lock().await.take() {
+            if let Some(uid) = client.user_id() {
+                let _ = tokio::fs::remove_file(session_file(&self.data_dir, uid.as_str())).await;
+            }
             let _ = client.matrix_auth().logout().await;
         }
-        let _ = tokio::fs::remove_file(session_file(&self.data_dir)).await;
+        let _ = tokio::fs::remove_file(active_file(&self.data_dir)).await;
         *self.shared.lock().await = Shared::default();
         self.emit.emit(Event::LoggedOut);
-        Ok(())
+        // Fall back to another signed-in account, if any.
+        match self.saved_sessions().await.into_iter().next() {
+            Some(next) => self.restore_saved(next).await,
+            None => {
+                self.emit_accounts(None).await;
+                Ok(())
+            }
+        }
     }
 
     async fn me(&self, client: &Client) -> User {
@@ -478,6 +593,16 @@ impl Backend {
 
     async fn start(self: &Arc<Self>, client: Client) -> Result<()> {
         let me = self.me(&client).await;
+        if let Some(uid) = client.user_id().map(|u| u.to_string()) {
+            let path = session_file(&self.data_dir, &uid);
+            if let Ok(text) = tokio::fs::read_to_string(&path).await
+                && let Ok(mut saved) = serde_json::from_str::<SavedSession>(&text)
+                    && !me.display_name.is_empty() && saved.display_name.as_deref() != Some(&me.display_name) {
+                        saved.display_name = Some(me.display_name.clone());
+                        let _ = tokio::fs::write(&path, serde_json::to_vec_pretty(&saved).unwrap_or_default()).await;
+                    }
+            self.emit_accounts(Some(uid)).await;
+        }
         self.emit.emit(Event::LoggedIn {
             me,
             device_id: client.device_id().map(|d| d.to_string()).unwrap_or_default(),

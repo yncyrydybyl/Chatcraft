@@ -4,6 +4,7 @@ use egui::{Align, Align2, Frame, Layout, Margin, RichText, Sense, TextEdit, Ui, 
 
 use chatcraft_core::{ChannelKind, Message};
 
+
 use crate::app::{ChatApp, Dialog, RightPanel};
 use crate::ui::message::{self, RowOpts, chrono_lite};
 use crate::ui::{composer, widgets};
@@ -118,53 +119,112 @@ fn invite_banner(app: &mut ChatApp, ui: &mut Ui, channel: &str) {
     });
 }
 
+/// The message list. Only rows inside the viewport (plus some overscan) are
+/// laid out each frame; the rest are skipped using cached row heights, so
+/// frame cost stays flat no matter how much history is loaded.
 fn timeline(app: &mut ChatApp, ui: &mut Ui, channel: &str) {
     let p = app.palette;
-    let messages: Vec<Message> = app
-        .store
-        .timeline(channel)
-        .map(|t| t.main().filter(|m| app.prefs.show_join_leave || !is_membership(m)).cloned().collect())
-        .unwrap_or_default();
-    let (loading, at_start) = app.store.timeline(channel).map(|t| (t.loading, t.at_start)).unwrap_or((true, false));
+    // Indices into the timeline, not clones: cheap even for long histories.
+    let (rows, loading, at_start) = match app.store.timeline(channel) {
+        Some(t) => {
+            let rows: Vec<usize> = t
+                .messages
+                .iter()
+                .enumerate()
+                .filter(|(_, m)| m.thread_root.is_none() && (app.prefs.show_join_leave || !is_membership(m)))
+                .map(|(i, _)| i)
+                .collect();
+            (rows, t.loading, t.at_start)
+        }
+        None => (Vec::new(), true, false),
+    };
     let jump = app.jump_to.take();
     let stick = std::mem::take(&mut app.scroll_to_bottom);
+    let width = ui.available_width();
+    app.row_cache.prepare(channel, width);
 
     let area = egui::ScrollArea::vertical().auto_shrink([false, false]).stick_to_bottom(true).id_salt(("timeline", channel));
-    let out = area.show(ui, |ui| {
-        ui.add_space(12.0);
-        if at_start {
-            channel_intro(app, ui, channel);
-        } else if loading {
-            ui.vertical_centered(|ui| ui.spinner());
-        } else {
-            ui.vertical_centered(|ui| {
-                if ui.button("Load older messages").clicked() {
-                    app.load_older(channel);
+    let mut jump_found = jump.is_none();
+    let out = area.show_viewport(ui, |ui, viewport| {
+        let top = ui.max_rect().top();
+        let left = ui.max_rect().left();
+        // CHATCRAFT_NO_VIRTUALIZE=1 lays out every row (for A/B benchmarks).
+        let overscan = if std::env::var_os("CHATCRAFT_NO_VIRTUALIZE").is_some() { f32::INFINITY } else { 400.0 };
+        let visible = |y: f32, h: f32| y + h >= viewport.min.y - overscan && y <= viewport.max.y + overscan;
+        let mut y = 0.0;
+
+        // Header: intro, spinner or "load older".
+        let header_h = app.row_cache.get("\u{0}header").unwrap_or(120.0);
+        if visible(y, header_h) || stick {
+            let h = place(ui, left, top + y, width, |ui| {
+                ui.add_space(12.0);
+                if at_start {
+                    channel_intro(app, ui, channel);
+                } else if loading {
+                    ui.vertical_centered(|ui| ui.spinner());
+                } else {
+                    ui.vertical_centered(|ui| {
+                        if ui.button("Load older messages").clicked() {
+                            app.load_older(channel);
+                        }
+                    });
                 }
             });
+            app.row_cache.put("\u{0}header", h);
+            y += h;
+        } else {
+            y += header_h;
         }
+
         let now = crate::app::now_ms();
-        let mut prev: Option<&Message> = None;
-        for m in &messages {
-            if prev.is_none_or(|pr| !chrono_lite::same_day(pr.timestamp, m.timestamp)) {
-                day_divider(ui, &p, &chrono_lite::date_label(m.timestamp, now));
+        for (n, &idx) in rows.iter().enumerate() {
+            let Some(tl) = app.store.timeline(channel) else { break };
+            let id = tl.messages[idx].id.clone();
+            let cached = app.row_cache.get(&id);
+            let estimate = cached.unwrap_or(56.0);
+            let is_jump = jump.as_deref() == Some(id.as_str());
+            if !is_jump && !visible(y, estimate) {
+                y += estimate;
+                continue;
             }
-            let highlight = jump.as_deref() == Some(&m.id);
-            message::show(app, ui, channel, m, prev, RowOpts { in_thread: false, highlight });
-            prev = Some(m);
+            // Clone only what we draw.
+            let msg = tl.messages[idx].clone();
+            let prev = n.checked_sub(1).map(|k| tl.messages[rows[k]].clone());
+            let h = place(ui, left, top + y, width, |ui| {
+                if prev.as_ref().is_none_or(|pr| !chrono_lite::same_day(pr.timestamp, msg.timestamp)) {
+                    day_divider(ui, &p, &chrono_lite::date_label(msg.timestamp, now));
+                }
+                message::show(app, ui, channel, &msg, prev.as_ref(), RowOpts { in_thread: false, highlight: is_jump });
+            });
+            if is_jump {
+                jump_found = true;
+                ui.scroll_to_rect(egui::Rect::from_min_size(egui::pos2(left, top + y), vec2(width, h)), Some(Align::Center));
+            }
+            app.row_cache.put(&id, h);
+            y += h;
         }
-        ui.add_space(8.0);
+        y += 8.0;
+        // Reserve the full content height so the scrollbar is right.
+        ui.allocate_rect(egui::Rect::from_min_size(egui::pos2(left, top), vec2(width, y)), Sense::hover());
         if stick {
-            ui.scroll_to_cursor(Some(Align::BOTTOM));
+            ui.scroll_to_rect(egui::Rect::from_min_size(egui::pos2(left, top + y - 1.0), vec2(width, 1.0)), Some(Align::BOTTOM));
         }
     });
     // Infinite scroll: fetch older history near the top.
-    if out.state.clamped_offset().y < 40.0 && !loading && !at_start && !messages.is_empty() {
+    if out.state.clamped_offset().y < 40.0 && !loading && !at_start && !rows.is_empty() {
         app.load_older(channel);
     }
-    if jump.as_ref().is_some_and(|j| !messages.iter().any(|m| &m.id == j)) {
+    if !jump_found {
         app.toast(false, "That message isn't loaded yet. Scroll up to load more history.");
     }
+}
+
+/// Lay out `add` in a child placed at content y, returning its height.
+fn place(ui: &mut Ui, left: f32, y: f32, width: f32, add: impl FnOnce(&mut Ui)) -> f32 {
+    let rect = egui::Rect::from_min_size(egui::pos2(left, y), vec2(width, f32::INFINITY));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(Layout::top_down(Align::Min)));
+    add(&mut child);
+    child.min_rect().height()
 }
 
 fn is_membership(m: &Message) -> bool {

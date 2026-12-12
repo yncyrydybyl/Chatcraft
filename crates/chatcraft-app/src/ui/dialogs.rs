@@ -215,7 +215,7 @@ fn body(app: &mut ChatApp, ui: &mut Ui, dialog: Dialog) -> Outcome {
             Outcome::Keep(Dialog::ConfirmLeave { channel })
         }
         Dialog::ConfirmLogout => {
-            title(ui, app, "Log out?", "This device's encryption keys stay in the local store.");
+            title(ui, app, "Log out of this account?", "Other signed-in accounts stay signed in. Encryption keys for this device are kept in the local store.");
             let (ok, cancel) = buttons(ui, app, "Log out", true);
             if ok {
                 app.send(Command::Logout);
@@ -372,7 +372,7 @@ fn body(app: &mut ChatApp, ui: &mut Ui, dialog: Dialog) -> Outcome {
             });
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                for (t, l) in [(SettingsTab::Account, "My account"), (SettingsTab::Appearance, "Appearance"), (SettingsTab::Chat, "Chat"), (SettingsTab::About, "About")] {
+                for (t, l) in [(SettingsTab::Account, "My account"), (SettingsTab::Appearance, "Appearance"), (SettingsTab::Chat, "Chat"), (SettingsTab::Performance, "Performance"), (SettingsTab::About, "About")] {
                     ui.selectable_value(&mut tab, t, l);
                 }
             });
@@ -402,6 +402,7 @@ fn body(app: &mut ChatApp, ui: &mut Ui, dialog: Dialog) -> Outcome {
                         app.prefs.recent_emoji.clear();
                     }
                 }
+                SettingsTab::Performance => performance_tab(app, ui),
                 SettingsTab::About => {
                     ui.label(RichText::new(format!("ChatCraft {}", env!("CARGO_PKG_VERSION"))).strong().color(p.strong));
                     ui.label("A native Rust community chat client built on the Matrix protocol.");
@@ -473,4 +474,37 @@ pub fn normalize_alias(input: &str) -> Option<String> {
     let s = s.split('?').next().unwrap_or(s);
     let ok = (s.starts_with('#') || s.starts_with('!')) && s.contains(':') && !s.contains(' ');
     ok.then(|| s.to_owned())
+}
+
+/// Live resource usage, in the spirit of a lean native client.
+fn performance_tab(app: &mut ChatApp, ui: &mut Ui) {
+    use crate::perf;
+    let p = app.palette;
+    let loaded: usize = app.store.timelines.values().map(|t| t.messages.len()).sum();
+    egui::Grid::new("perf").num_columns(2).spacing([24.0, 6.0]).show(ui, |ui| {
+        let mut row = |k: &str, v: String| {
+            ui.label(RichText::new(k).color(p.faint));
+            ui.label(RichText::new(v).monospace().color(p.strong));
+            ui.end_row();
+        };
+        row("Memory (RSS)", perf::mb(perf::rss_bytes()));
+        row("Peak memory", perf::mb(perf::peak_rss_bytes()));
+        row("Startup to first frame", app.stats.first_frame_ms.map(|m| format!("{m:.0} ms")).unwrap_or_default());
+        row("UI time per frame (mean)", format!("{:.2} ms", app.stats.mean_ms()));
+        row("UI time per frame (p95)", format!("{:.2} ms", app.stats.p95_ms()));
+        row("Frames drawn", app.stats.frames.to_string());
+        row("Messages in memory", loaded.to_string());
+        row("Channels", app.store.channels.len().to_string());
+    });
+    ui.add_space(8.0);
+    ui.label(
+        RichText::new(
+            "ChatCraft only repaints when something changes, and only lays out the messages on screen. \
+             Run `chatcraft --bench 5000` for a scripted measurement.",
+        )
+        .small()
+        .color(p.faint),
+    );
+    // Keep the numbers fresh while this tab is open.
+    ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
 }
