@@ -1,0 +1,547 @@
+//! Application state and the glue between UI and backend.
+
+use std::collections::{HashMap, HashSet};
+
+use chatcraft_core::{
+    BackendHandle, ChannelKind, Command, Event, HOME, MessageKind, Outgoing, Store, SyncStatus,
+    protocol::{LoginRequest, RegisterRequest},
+    slash::{self, Slash},
+};
+use serde::{Deserialize, Serialize};
+use web_time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use crate::theme::{Palette, ThemeKind};
+
+pub fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+/// Settings persisted between runs.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Prefs {
+    pub theme: ThemeKind,
+    pub font_scale: f32,
+    pub compact: bool,
+    pub show_members: bool,
+    pub show_join_leave: bool,
+    pub send_typing: bool,
+    pub homeserver: String,
+    pub username: String,
+    pub last_server: Option<String>,
+    pub last_channel: HashMap<String, String>,
+    pub collapsed: HashSet<String>,
+    pub recent_emoji: Vec<String>,
+}
+
+impl Default for Prefs {
+    fn default() -> Self {
+        Self {
+            theme: ThemeKind::Slate,
+            font_scale: 1.0,
+            compact: false,
+            show_members: true,
+            show_join_leave: true,
+            send_typing: true,
+            homeserver: "matrix.org".into(),
+            username: String::new(),
+            last_server: None,
+            last_channel: HashMap::new(),
+            collapsed: HashSet::new(),
+            recent_emoji: vec!["👍".into(), "❤️".into(), "😂".into(), "🎉".into(), "🔥".into()],
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Dialog {
+    CreateServer { name: String },
+    JoinServer { alias: String },
+    CreateChannel { server: Option<String>, name: String, topic: String, kind: ChannelKind },
+    NewDm { user: String },
+    EditChannel { channel: String, name: String, topic: String },
+    Invite { channel: String, user: String },
+    Settings { tab: SettingsTab, display_name: String, status: String },
+    QuickSwitch { query: String, selected: usize },
+    Profile { user: String },
+    ConfirmLogout,
+    ConfirmLeave { channel: String },
+    Upload { channel: String, path: String },
+    Help,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SettingsTab {
+    Account,
+    Appearance,
+    Chat,
+    About,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum EmojiTarget {
+    Composer,
+    Thread,
+    React(String),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RightPanel {
+    Members,
+    Thread,
+    Pins,
+    Search,
+}
+
+pub struct Toast {
+    pub error: bool,
+    pub text: String,
+    pub until: Instant,
+}
+
+#[derive(Default)]
+pub struct LoginForm {
+    pub password: String,
+    pub register: bool,
+    pub busy: bool,
+}
+
+pub struct ChatApp {
+    pub backend: Option<BackendHandle>,
+    pub backend_kind: BackendKind,
+    pub store: Store,
+    pub prefs: Prefs,
+    pub palette: Palette,
+    applied_theme: Option<(ThemeKind, f32)>,
+
+    pub server: String,
+    pub channel: Option<String>,
+    pub drafts: HashMap<String, String>,
+    pub reply_to: Option<String>,
+    pub editing: Option<(String, String)>,
+    pub thread: Option<String>,
+    pub thread_draft: String,
+    pub right: Option<RightPanel>,
+    pub search: String,
+    pub dialog: Option<Dialog>,
+    pub emoji: Option<EmojiTarget>,
+    pub toasts: Vec<Toast>,
+    pub login: LoginForm,
+
+    pub requested_history: HashSet<String>,
+    pub requested_members: HashSet<String>,
+    last_typing: Option<(String, Instant)>,
+    pub scroll_to_bottom: bool,
+    pub jump_to: Option<String>,
+    pub focus_composer: bool,
+    pending_open: Option<String>,
+    pub registered_media: HashSet<String>,
+    pub picked_emoji: Option<(EmojiTarget, String)>,
+    pub pending_dialog: Option<Dialog>,
+    seq: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+pub enum BackendKind {
+    None,
+    Demo,
+    Matrix,
+}
+
+impl ChatApp {
+    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        egui_extras::install_image_loaders(&cc.egui_ctx);
+        crate::fonts::install(&cc.egui_ctx);
+        let prefs: Prefs = cc.storage.and_then(|s| eframe::get_value(s, "prefs")).unwrap_or_default();
+        let mut app = ChatApp {
+            backend: None,
+            backend_kind: BackendKind::None,
+            store: Store { logged_out: true, ..Default::default() },
+            palette: Palette::of(prefs.theme),
+            server: prefs.last_server.clone().unwrap_or_else(|| HOME.into()),
+            prefs,
+            applied_theme: None,
+            channel: None,
+            drafts: HashMap::new(),
+            reply_to: None,
+            editing: None,
+            thread: None,
+            thread_draft: String::new(),
+            right: None,
+            search: String::new(),
+            dialog: None,
+            emoji: None,
+            toasts: Vec::new(),
+            login: LoginForm::default(),
+            requested_history: HashSet::new(),
+            requested_members: HashSet::new(),
+            last_typing: None,
+            scroll_to_bottom: true,
+            jump_to: None,
+            focus_composer: true,
+            pending_open: None,
+            registered_media: HashSet::new(),
+            picked_emoji: None,
+            pending_dialog: None,
+            seq: 0,
+        };
+        if app.prefs.show_members {
+            app.right = Some(RightPanel::Members);
+        }
+        // Try to resume a saved Matrix session straight away.
+        #[cfg(not(target_arch = "wasm32"))]
+        if std::env::args().any(|a| a == "--demo") {
+            app.start_demo(&cc.egui_ctx);
+        } else {
+            app.start_matrix(&cc.egui_ctx);
+            app.send(Command::Restore);
+            app.login.busy = true;
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = &cc;
+        app
+    }
+
+    fn waker(ctx: &egui::Context) -> chatcraft_core::protocol::Waker {
+        let ctx = ctx.clone();
+        std::sync::Arc::new(move || ctx.request_repaint())
+    }
+
+    pub fn start_demo(&mut self, ctx: &egui::Context) {
+        self.reset_view();
+        self.backend = Some(chatcraft_core::demo::DemoBackend::connect(Self::waker(ctx), now_ms));
+        self.backend_kind = BackendKind::Demo;
+        self.send(Command::Login(LoginRequest {
+            homeserver: String::new(),
+            username: String::new(),
+            password: String::new(),
+        }));
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn start_matrix(&mut self, ctx: &egui::Context) {
+        if self.backend_kind == BackendKind::Matrix {
+            return;
+        }
+        let dir = dirs::data_dir().unwrap_or_else(|| ".".into()).join("chatcraft");
+        self.backend = Some(chatcraft_matrix::connect(Self::waker(ctx), dir));
+        self.backend_kind = BackendKind::Matrix;
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn start_matrix(&mut self, _ctx: &egui::Context) {
+        self.toast(true, "The web build runs the offline demo. Use the native app to connect to Matrix.");
+    }
+
+    pub fn login(&mut self, ctx: &egui::Context) {
+        self.start_matrix(ctx);
+        self.login.busy = true;
+        self.store.login_error = None;
+        let (homeserver, username, password) =
+            (self.prefs.homeserver.clone(), self.prefs.username.clone(), self.login.password.clone());
+        if self.login.register {
+            self.send(Command::Register(RegisterRequest { homeserver, username, password }));
+        } else {
+            self.send(Command::Login(LoginRequest { homeserver, username, password }));
+        }
+    }
+
+    fn reset_view(&mut self) {
+        self.store = Store { logged_out: true, ..Default::default() };
+        self.requested_history.clear();
+        self.requested_members.clear();
+        self.channel = None;
+        self.thread = None;
+        self.reply_to = None;
+        self.editing = None;
+    }
+
+    pub fn send(&mut self, cmd: Command) {
+        if let Some(b) = &self.backend {
+            b.send(cmd);
+        }
+    }
+
+    pub fn toast(&mut self, error: bool, text: impl Into<String>) {
+        self.toasts.push(Toast {
+            error,
+            text: text.into(),
+            until: Instant::now() + Duration::from_secs(if error { 7 } else { 4 }),
+        });
+    }
+
+    pub fn next_txn(&mut self) -> String {
+        self.seq += 1;
+        format!("cc{}-{}", now_ms(), self.seq)
+    }
+
+    /// Drain backend events into the store.
+    pub fn pump(&mut self, ctx: &egui::Context) {
+        let events = self.backend.as_mut().map(|b| b.poll()).unwrap_or_default();
+        let had_me = self.store.me.is_some();
+        for ev in events {
+            match &ev {
+                Event::LoginFailed(_) | Event::LoggedOut => self.login.busy = false,
+                Event::LoggedIn { .. } => self.login.busy = false,
+                Event::MessageUpsert(m) if Some(&m.channel) == self.channel.as_ref() => {}
+                Event::Notice(n) if n.starts_with("open:") => {
+                    let id = n["open:".len()..].to_owned();
+                    self.pending_open = Some(id);
+                    continue;
+                }
+                _ => {}
+            }
+            if let Event::LoggedOut = ev {
+                self.reset_view();
+            }
+            self.store.apply(ev);
+        }
+        for (error, text) in std::mem::take(&mut self.store.toasts) {
+            self.toast(error, text);
+        }
+        if let Some(id) = self.pending_open.take() {
+            if self.store.channels.contains_key(&id) {
+                self.open_channel(&id);
+            } else {
+                self.pending_open = Some(id);
+            }
+        }
+        if !had_me && self.store.me.is_some() {
+            ctx.request_repaint();
+        }
+        self.ensure_selection();
+
+        // Keep the current channel's read state in sync.
+        if let Some(c) = self.channel.clone()
+            && ctx.input(|i| i.focused)
+                && let Some(last) = self.store.mark_seen(&c) {
+                    self.send(Command::MarkRead { channel: c, message: last });
+                }
+
+        // Theme.
+        let wanted = (self.prefs.theme, self.prefs.font_scale);
+        if self.applied_theme != Some(wanted) {
+            crate::theme::apply(ctx, wanted.0, wanted.1);
+            self.palette = Palette::of(wanted.0);
+            self.applied_theme = Some(wanted);
+        }
+
+        // Expire toasts.
+        let now = Instant::now();
+        self.toasts.retain(|t| t.until > now);
+        if let Some(next) = self.toasts.iter().map(|t| t.until).min() {
+            ctx.request_repaint_after(next.saturating_duration_since(now));
+        }
+    }
+
+    /// Pick a sensible server/channel when nothing valid is selected.
+    fn ensure_selection(&mut self) {
+        if self.store.me.is_none() {
+            return;
+        }
+        if self.server != HOME && !self.store.servers.contains_key(&self.server) {
+            self.server = HOME.into();
+        }
+        let valid = self.channel.as_ref().is_some_and(|c| self.store.channels.contains_key(c));
+        if !valid {
+            let remembered = self.prefs.last_channel.get(&self.server).cloned();
+            let pick = remembered.filter(|c| self.store.channels.contains_key(c)).or_else(|| {
+                self.store
+                    .channels_of(&self.server)
+                    .iter()
+                    .find(|c| c.kind != ChannelKind::Voice && !c.invited)
+                    .map(|c| c.id.clone())
+            });
+            match pick {
+                Some(id) => self.open_channel(&id),
+                None => self.channel = None,
+            }
+        }
+    }
+
+    pub fn open_server(&mut self, server: &str) {
+        self.server = server.to_owned();
+        self.prefs.last_server = Some(server.to_owned());
+        self.channel = None;
+        self.ensure_selection();
+    }
+
+    pub fn open_channel(&mut self, id: &str) {
+        let Some(c) = self.store.channels.get(id) else { return };
+        let server = c.server.clone().unwrap_or_else(|| HOME.into());
+        self.server = server.clone();
+        self.prefs.last_server = Some(server.clone());
+        self.prefs.last_channel.insert(server, id.to_owned());
+        if self.channel.as_deref() != Some(id) {
+            self.stop_typing();
+            self.channel = Some(id.to_owned());
+            self.reply_to = None;
+            self.editing = None;
+            self.thread = None;
+            if self.right == Some(RightPanel::Thread) {
+                self.right = self.prefs.show_members.then_some(RightPanel::Members);
+            }
+            self.scroll_to_bottom = true;
+            self.focus_composer = true;
+        }
+        self.load_history_if_needed(id);
+        if self.right == Some(RightPanel::Members) {
+            self.load_members_if_needed(id);
+        }
+    }
+
+    pub fn load_history_if_needed(&mut self, id: &str) {
+        let loaded = self.store.timeline(id).is_some_and(|t| t.messages.len() >= 20 || t.at_start);
+        if !loaded && self.requested_history.insert(id.to_owned()) {
+            self.store.timeline_mut(id).loading = true;
+            self.send(Command::Paginate { channel: id.to_owned() });
+        }
+    }
+
+    pub fn load_older(&mut self, id: &str) {
+        let tl = self.store.timeline_mut(id);
+        if tl.loading || tl.at_start {
+            return;
+        }
+        tl.loading = true;
+        self.send(Command::Paginate { channel: id.to_owned() });
+    }
+
+    pub fn load_members_if_needed(&mut self, id: &str) {
+        if self.requested_members.insert(id.to_owned()) {
+            self.send(Command::LoadMembers { channel: id.to_owned() });
+        }
+    }
+
+    pub fn typing(&mut self, channel: &str) {
+        if !self.prefs.send_typing {
+            return;
+        }
+        let fresh = match &self.last_typing {
+            Some((c, t)) => c != channel || t.elapsed() > Duration::from_secs(4),
+            None => true,
+        };
+        if fresh {
+            self.last_typing = Some((channel.to_owned(), Instant::now()));
+            self.send(Command::Typing { channel: channel.to_owned(), typing: true });
+        }
+    }
+
+    pub fn stop_typing(&mut self) {
+        if let Some((c, _)) = self.last_typing.take() {
+            self.send(Command::Typing { channel: c, typing: false });
+        }
+    }
+
+    /// Handle composer submission: slash commands, edits or plain sends.
+    pub fn submit(&mut self, channel: &str, text: String, thread_root: Option<String>) {
+        let text = text.trim_end().to_owned();
+        if text.trim().is_empty() {
+            return;
+        }
+        self.stop_typing();
+        if thread_root.is_none()
+            && let Some((msg, _)) = self.editing.take() {
+                self.store.apply(Event::Edited { channel: channel.into(), message: msg.clone(), body: text.clone() });
+                self.send(Command::Edit { channel: channel.into(), message: msg, body: text });
+                return;
+            }
+        let (body, kind) = match slash::parse(&text) {
+            None => (text, MessageKind::Text),
+            Some(Slash::Say { body, kind }) => (body, kind),
+            Some(other) => {
+                self.run_slash(channel, other);
+                return;
+            }
+        };
+        let reply_to = if thread_root.is_none() { self.reply_to.take() } else { None };
+        let out = Outgoing { channel: channel.into(), body, kind, reply_to, thread_root, txn_id: self.next_txn() };
+        self.store.local_echo(&out, now_ms());
+        self.scroll_to_bottom = true;
+        self.send(Command::Send(out));
+    }
+
+    fn run_slash(&mut self, channel: &str, cmd: Slash) {
+        let server = self.store.channels.get(channel).and_then(|c| c.server.clone());
+        let c = channel.to_owned();
+        match cmd {
+            Slash::Say { .. } => {}
+            Slash::Join(alias) => self.send(Command::Join { alias_or_id: alias }),
+            Slash::Leave => self.dialog = Some(Dialog::ConfirmLeave { channel: c }),
+            Slash::Nick(n) => self.send(Command::SetDisplayName(n)),
+            Slash::Topic(t) => self.send(Command::SetTopic { channel: c, topic: t }),
+            Slash::Invite(u) => self.send(Command::Invite { channel: c, user: u }),
+            Slash::Kick { user, reason } => self.send(Command::Kick { channel: c, user, reason }),
+            Slash::Ban { user, reason } => self.send(Command::Ban { channel: c, user, reason }),
+            Slash::Dm(u) => self.send(Command::OpenDm { user: u }),
+            Slash::CreateChannel { name, kind } => {
+                self.send(Command::CreateChannel { server, name, topic: None, kind })
+            }
+            Slash::Status(p) => self.send(Command::SetPresence { presence: p, status: None }),
+            Slash::Help => self.dialog = Some(Dialog::Help),
+            Slash::Unknown(s) => self.toast(true, format!("Unknown command: {s}. Type /help for a list.")),
+        }
+    }
+
+    pub fn react(&mut self, channel: &str, message: &str, key: &str) {
+        let me = self.store.me_id().to_owned();
+        let mine = self
+            .store
+            .timeline(channel)
+            .and_then(|t| t.find(message))
+            .is_some_and(|m| m.reactions.iter().any(|r| r.key == key && r.senders.contains(&me)));
+        let (c, m, k) = (channel.to_owned(), message.to_owned(), key.to_owned());
+        if mine {
+            self.store.apply(Event::ReactionRemoved { channel: c.clone(), message: m.clone(), key: k.clone(), sender: me });
+            self.send(Command::Unreact { channel: c, message: m, key: k });
+        } else {
+            self.store.apply(Event::ReactionAdded { channel: c.clone(), message: m.clone(), key: k.clone(), sender: me });
+            self.send(Command::React { channel: c, message: m, key: k.clone() });
+            self.remember_emoji(&k);
+        }
+    }
+
+    /// Emoji chosen in the picker for a text target, if any.
+    pub fn take_emoji_for(&mut self, target: EmojiTarget) -> Option<String> {
+        if self.picked_emoji.as_ref().is_some_and(|(t, _)| *t == target) {
+            return self.picked_emoji.take().map(|(_, e)| e);
+        }
+        None
+    }
+
+    pub fn remember_emoji(&mut self, e: &str) {
+        self.prefs.recent_emoji.retain(|x| x != e);
+        self.prefs.recent_emoji.insert(0, e.to_owned());
+        self.prefs.recent_emoji.truncate(16);
+    }
+
+    pub fn sync_label(&self) -> Option<(bool, String)> {
+        match self.store.sync.as_ref()? {
+            SyncStatus::Connecting => Some((false, "Connecting…".into())),
+            SyncStatus::Syncing => Some((false, "Syncing…".into())),
+            SyncStatus::Live => None,
+            SyncStatus::Offline(e) => Some((true, format!("Offline: {e}"))),
+        }
+    }
+}
+
+impl eframe::App for ChatApp {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.pump(&ctx);
+        if self.store.me.is_none() {
+            crate::ui::login::show(self, ui);
+        } else {
+            crate::ui::shell(self, ui);
+        }
+        crate::ui::toasts(self, &ctx);
+        if self.dialog.is_none() {
+            self.dialog = self.pending_dialog.take();
+        }
+    }
+
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        eframe::set_value(storage, "prefs", &self.prefs);
+    }
+}

@@ -8,6 +8,7 @@
 //! * [`demo`] – an offline backend with a simulated community.
 
 pub mod demo;
+pub mod emoji;
 pub mod markdown;
 pub mod model;
 pub mod protocol;

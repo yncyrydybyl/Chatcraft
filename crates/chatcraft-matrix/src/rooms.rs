@@ -109,7 +109,7 @@ pub async fn snapshot(client: &Client) -> Snapshot {
         c.unread = counts.notification_count as u32;
         c.mentions = counts.highlight_count as u32;
         c.pinned = r.pinned_event_ids().unwrap_or_default().into_iter().map(|e| e.to_string()).collect();
-        c.last_activity = r.recency_stamp().map(|s| u64::from(s)).unwrap_or(0);
+        c.last_activity = r.recency_stamp().map(u64::from).unwrap_or(0);
         if r.room_type().is_some_and(|t| t.to_string() == "org.matrix.msc3417.call") {
             c.kind = ChannelKind::Voice;
         }

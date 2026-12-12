@@ -119,17 +119,16 @@ fn parse_inline(src: &str, style: Style, out: &mut Vec<Span>) {
         let rest = &src[i..];
 
         // Escapes.
-        if let Some(c) = rest.strip_prefix('\\').and_then(|r| r.chars().next()) {
-            if "*_~`|[\\@>".contains(c) {
+        if let Some(c) = rest.strip_prefix('\\').and_then(|r| r.chars().next())
+            && "*_~`|[\\@>".contains(c) {
                 text.push(c);
                 i += 1 + c.len_utf8();
                 continue;
             }
-        }
 
         // Inline code: no nested formatting.
-        if rest.starts_with('`') {
-            if let Some(end) = rest[1..].find('`') {
+        if rest.starts_with('`')
+            && let Some(end) = rest[1..].find('`') {
                 push_text(&mut text, out);
                 let mut st = style;
                 st.code = true;
@@ -137,12 +136,11 @@ fn parse_inline(src: &str, style: Style, out: &mut Vec<Span>) {
                 i += end + 2;
                 continue;
             }
-        }
 
         // [label](url)
-        if rest.starts_with('[') {
-            if let Some(close) = rest.find("](") {
-                if let Some(end) = rest[close + 2..].find(')') {
+        if rest.starts_with('[')
+            && let Some(close) = rest.find("](")
+                && let Some(end) = rest[close + 2..].find(')') {
                     let label = &rest[1..close];
                     let url = &rest[close + 2..close + 2 + end];
                     if is_url(url) && !label.contains('\n') {
@@ -152,8 +150,6 @@ fn parse_inline(src: &str, style: Style, out: &mut Vec<Span>) {
                         continue;
                     }
                 }
-            }
-        }
 
         // Bare URLs.
         if (rest.starts_with("https://") || rest.starts_with("http://")) && boundary(src, i) {
@@ -241,12 +237,11 @@ fn is_url(s: &str) -> bool {
 fn merge(spans: Vec<Span>) -> Vec<Span> {
     let mut out: Vec<Span> = Vec::with_capacity(spans.len());
     for s in spans {
-        if let Some(last) = out.last_mut() {
-            if last.style == s.style && last.kind == SpanKind::Text && s.kind == SpanKind::Text {
+        if let Some(last) = out.last_mut()
+            && last.style == s.style && last.kind == SpanKind::Text && s.kind == SpanKind::Text {
                 last.text.push_str(&s.text);
                 continue;
             }
-        }
         out.push(s);
     }
     out

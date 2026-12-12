@@ -38,12 +38,11 @@ impl Timeline {
             return;
         }
         // Reconcile a local echo by transaction id.
-        if let Some(txn) = &msg.txn_id {
-            if let Some(echo) = self.messages.iter_mut().find(|m| m.txn_id.as_deref() == Some(txn)) {
+        if let Some(txn) = &msg.txn_id
+            && let Some(echo) = self.messages.iter_mut().find(|m| m.txn_id.as_deref() == Some(txn)) {
                 *echo = msg;
                 return;
             }
-        }
         let pos = self.messages.partition_point(|m| m.timestamp <= msg.timestamp);
         self.messages.insert(pos, msg);
     }
@@ -231,14 +230,13 @@ impl Store {
                 let from_other = me.as_ref().is_some_and(|me| me.id != msg.sender);
                 let mentioned = me.as_ref().is_some_and(|me| from_other && msg.mentions(me));
                 self.timeline_mut(&channel).upsert(msg);
-                if is_new && from_other {
-                    if let Some(c) = self.channels.get_mut(&channel) {
+                if is_new && from_other
+                    && let Some(c) = self.channels.get_mut(&channel) {
                         c.unread += 1;
                         if mentioned || c.is_dm() {
                             c.mentions += 1;
                         }
                     }
-                }
                 self.bump_activity(&channel, ts);
             }
             Event::MessageRemoved { channel, message } => {

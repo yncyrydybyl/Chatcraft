@@ -450,7 +450,7 @@ impl DemoBackend {
             let n = room.len();
             room[1].add_reaction("🎉", PEOPLE[2].0);
             room[1].add_reaction("🎉", PEOPLE[3].0);
-            room[1].add_reaction("🦀", PEOPLE[1].0);
+            room[1].add_reaction("🚀", PEOPLE[1].0);
             room[3].edited = true;
             room[n - 1].reply_to = Some(room[n - 2].id.clone());
             let root = room[3].id.clone();
