@@ -146,6 +146,8 @@ cargo test --workspace
 
 Tested against a real homeserver, [ESS Community](checks/ess/README.md): 23 of 23 smoke steps pass (login through MAS, servers, invites, messages, threads, reactions, uploads, encrypted DMs, session restore).
 
+A feature-by-feature comparison with Discord Phoenix, with a ChatCraft screenshot for every feature and sourced status for Phoenix, is in [docs/phoenix-vergleich](docs/phoenix-vergleich/index.html) (German).
+
 Measured with [Craft Anything](https://github.com/storytold/craft-anything): 28 of 39 expected features are backed by evidence. See [checks/craft-anything](checks/craft-anything/README.md) for the gap list and how to re-run it.
 
 - Voice and video: voice channels appear and can be created, but calling (MatrixRTC / Element Call) is not implemented yet

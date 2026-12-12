@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChatCraft vs. Discord Phoenix</title>
+<meta name="claude:search" content="Funktionsvergleich zwischen ChatCraft, einem Matrix-Client in Rust, und Discord Phoenix, dem in Rust neu gebauten Discord-Client. Zu jeder Funktion ein ChatCraft-Screenshot, der Status beider Clients und Quellen; dazu Speicher- und Startzeit-Zahlen als Balken. Auch: Feature-Matrix, Client-Vergleich, Screenshot-Galerie.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f3ece8);--mute:light-dark(#5b5b5b,#b4a9a3);--line:light-dark(#e3e3e3,#2e2420);--red:#ff4a1c;--part:light-dark(#ffb39f,#8a3a24);--no:light-dark(#d9d9d9,#3a302b);--card:light-dark(#f6f6f6,#1c1512)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5.2vw,52px)}h2{font-size:clamp(30px,4vw,42px);margin-bottom:12px}h3{font-size:22px}
+a{color:inherit;text-decoration-color:var(--red);text-underline-offset:3px}
+.w{max-width:1240px;margin:0 auto;padding:0 20px}
+.scroll{overflow-x:auto;display:flex;gap:18px;white-space:nowrap;padding:12px 20px;border-bottom:1px solid var(--line);font-size:15px}
+.scroll a{flex:none;text-decoration:none;padding:10px 0}.scroll a:hover{color:var(--red)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;background:var(--bg);z-index:5}}
+html{scroll-padding-top:72px}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);min-height:78vh}
+.hero .t{padding:56px 32px 40px max(20px,calc((100vw - 1240px)/2 + 20px));display:flex;flex-direction:column;justify-content:center;gap:18px}
+.hero .t p{margin:0;font-size:17px;max-width:34em}
+.mass{background:var(--red);display:flex;align-items:center;padding:40px 0 40px 40px}
+.mass img{width:100%;height:auto;display:block;border-radius:8px 0 0 8px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}.mass{padding:24px 0 24px 20px}}
+.kpi{display:flex;flex-wrap:wrap;gap:22px 34px;margin-top:6px}
+.kpi b{display:block;font:800 44px/1 "Sofia Sans Condensed",sans-serif}.kpi b.r{color:var(--red)}.kpi span{font-size:14px;color:var(--mute)}
+section{padding:56px 0;border-top:1px solid var(--line)}
+.lead{font-size:17px;max-width:46em;margin:0 0 22px}
+.bars{display:grid;gap:12px;margin-top:10px}
+.row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 5.5em;gap:12px;align-items:center}
+.row .l{font-size:15px}.row .l small{display:block;color:var(--mute);font-size:13px}
+.trk{height:26px;display:flex;background:var(--card);border-radius:3px;overflow:hidden}
+.trk i{display:block;height:100%}.row .v{font:800 22px/1 "Sofia Sans Condensed",sans-serif;text-align:right}
+.y{background:var(--red)}.p{background:var(--part)}.n{background:var(--no)}.u{background:repeating-linear-gradient(45deg,var(--no) 0 6px,transparent 6px 12px)}
+.leg{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;color:var(--mute);margin-top:12px}.leg i{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px;border-radius:2px}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) 4.5em}.row .l{grid-column:1/-1}}
+.grp{margin-top:40px}.grp h3{margin-bottom:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:22px}
+.card{background:var(--card);border-radius:6px;overflow:hidden;display:flex;flex-direction:column}
+.card button{all:unset;cursor:zoom-in;display:block}.card button:focus-visible{outline:3px solid var(--red)}
+.card img{width:100%;height:auto;aspect-ratio:1400/860;object-fit:cover;object-position:top left;display:block;border-bottom:1px solid var(--line)}
+.card .b{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px}
+.card h4{margin:0;font-size:17px}.card p{margin:0;font-size:15px;color:var(--mute)}
+.st{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);background:var(--bg)}
+.chip.y{background:var(--red);color:#fff;border-color:var(--red)}.chip.p{background:var(--part);border-color:var(--part)}
+.chip.n{background:var(--no);border-color:var(--no)}.chip.u{background:var(--bg)}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mute);font-weight:600}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
+.note{font-size:14px;color:var(--mute)}
+ol.src{padding-left:22px;font-size:15px}ol.src li{margin-bottom:6px}
+dialog{border:0;padding:0;max-width:min(1400px,96vw);background:#000}dialog img{display:block;max-width:100%;max-height:90vh}
+dialog::backdrop{background:rgba(0,0,0,.8)}dialog form{position:absolute;top:8px;right:8px}
+dialog form button{font:600 15px "Instrument Sans",sans-serif;padding:10px 14px;border:0;border-radius:4px;background:var(--red);color:#fff;cursor:pointer;min-height:44px}
+footer{padding:28px 0 48px;font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="hero">
+  <div class="t">
+    <h1>ChatCraft deckt den Text-Chat ab. Bei Sprache, Video und Mobil liegt Phoenix vorn.</h1>
+    <p>Stand 12.&nbsp;Dezember 2026. ChatCraft ist ein Matrix-Client in Rust mit egui; Discord Phoenix ist der in Rust neu gebaute Discord-Client (GPUI), seit 10.&nbsp;Dezember als Nitro Early Access.</p>
+    <div class="kpi">
+      <div><b class="r" id="k-yes">–</b><span>Funktionen in ChatCraft vorhanden</span></div>
+      <div><b id="k-part">–</b><span>teilweise</span></div>
+      <div><b id="k-no">–</b><span>fehlen in ChatCraft</span></div>
+    </div>
+    <p class="note">Alle Screenshots zeigen ChatCraft und sind selbst aufgenommen. Von Phoenix gibt es keine eigenen Bilder, nur belegte Angaben mit Quellen.</p>
+  </div>
+  <div class="mass"><img src="img/servers-channels-members.webp" alt="ChatCraft mit Serverleiste, Kanalliste, Chatverlauf und Mitgliederliste" width="1400" height="860"></div>
+</header>
+
+<nav class="scroll" aria-label="Abschnitte">
+  <a href="#ueberblick">Überblick</a><a href="#leistung">Leistung</a><a href="#funktionen">Funktionen mit Screenshots</a><a href="#luecken">Lücken</a><a href="#nur-chatcraft">Nur ChatCraft</a><a href="#fehler">Gefundene Fehler</a><a href="#methode">Methode</a><a href="#quellen">Quellen</a>
+</nav>
+
+<main>
+<section id="ueberblick"><div class="w">
+  <h2>Stand je Funktion</h2>
+  <p class="lead">Discord sagt, Phoenix sei „der gleiche Discord, den du schon nutzt“, nur in Rust neu gebaut [1]. Darum zählt hier für Phoenix der Funktionsumfang von Discord, außer wo Quellen für die Early Access etwas anderes oder nichts belegen.</p>
+  <div class="bars" id="overview"></div>
+  <div class="leg"><span><i class="y"></i>vorhanden</span><span><i class="p"></i>teilweise</span><span><i class="n"></i>fehlt</span><span><i class="u"></i>unbelegt</span></div>
+</div></section>
+
+<section id="leistung"><div class="w">
+  <h2>Leistung: Phoenix spart viel Speicher, ChatCraft liegt im selben Bereich</h2>
+  <p class="lead">Die Zahlen stammen von verschiedenen Rechnern und Situationen. Sie zeigen Größenordnungen; ein direkter Vergleich wäre nur auf demselben Gerät mit denselben Konten fair.</p>
+  <h3>Arbeitsspeicher (MB)</h3>
+  <div class="leg" style="margin:4px 0 8px"><span><i class="y"></i>ChatCraft</span><span><i class="p"></i>Discord Phoenix</span><span><i class="n"></i>Discord mit Electron</span></div>
+  <div class="bars" id="ram"></div>
+  <h3 style="margin-top:34px">Start bis zum ersten Bild</h3>
+  <div class="bars" id="start"></div>
+  <p class="note">ChatCraft wurde im Demo-Modus gemessen, ohne Netzwerk und ohne Anmeldung. Eine Messung mit angemeldetem Matrix-Konto fehlt noch. Den Wert „10× weniger RAM“ belegt nur ein einzelner Nutzer-Screenshot [5].</p>
+</div></section>
+
+<section id="funktionen"><div class="w">
+  <h2>Funktionen mit Screenshots</h2>
+  <p class="lead">Jede Karte zeigt ChatCraft. Ein Klick vergrößert das Bild. Die Chips nennen den Stand in beiden Clients.</p>
+  <div id="groups"></div>
+</div></section>
+
+<section id="luecken"><div class="w">
+  <h2>Lücken: Was ChatCraft noch fehlt</h2>
+  <p class="lead">Ohne Screenshot, weil es in ChatCraft nichts zu zeigen gibt. Einzige Ausnahme: der Sprachkanal, der in der Liste steht, aber nur einen Hinweis zeigt.</p>
+  <table class="stack"><thead><tr><th>Funktion</th><th>ChatCraft</th><th>Discord Phoenix</th><th>Anmerkung</th></tr></thead><tbody id="gaps"></tbody></table>
+</div></section>
+
+<section id="nur-chatcraft"><div class="w">
+  <h2>Nur bei ChatCraft: offenes Protokoll und eigener Server</h2>
+  <div class="two">
+    <div>
+      <p class="lead">ChatCraft spricht Matrix. Damit lässt sich der Server selbst betreiben, etwa mit ESS Community, und mit anderen Matrix-Servern föderieren. Textnachrichten in DMs sind Ende-zu-Ende-verschlüsselt. Discord verschlüsselt seit März 2026 alle Sprach- und Videoanrufe (DAVE), Textnachrichten aber nicht [7].</p>
+      <table class="stack"><thead><tr><th>Eigenschaft</th><th>ChatCraft</th><th>Phoenix</th></tr></thead><tbody id="only"></tbody></table>
+    </div>
+    <div class="cards" id="ess"></div>
+  </div>
+</div></section>
+
+<section id="fehler"><div class="w">
+  <h2>Beim Vergleich gefunden und behoben</h2>
+  <p class="lead">Die Screenshot-Läufe haben zwei Fehler in ChatCraft aufgedeckt. Beide sind behoben, getestet und auf dem Branch.</p>
+  <ul>
+    <li><b>Shift+Enter schickte manchmal ab.</b> egui ignoriert Shift beim Abgleich einer Taste ohne Modifier. Ein mehrzeiliger Code-Block landete dadurch als drei Nachrichten. ChatCraft prüft Enter jetzt ausdrücklich ohne Shift.</li>
+    <li><b>Checkbox und Zoom-Regler waren in Dialogen unsichtbar.</b> Ihre Füllfarbe war gleich der Dialogfarbe.</li>
+  </ul>
+</div></section>
+
+<section id="methode"><div class="w">
+  <h2>Methode</h2>
+  <ul>
+    <li>ChatCraft: Release-Build, Demo-Backend, Fenster 1400×860 auf Xvfb, per Skript gesteuert (xdotool). Die ESS-Bilder stammen aus dem Test gegen ESS Community (Synapse 1.167, MAS 1.31) mit echten Matrix-Konten.</li>
+    <li>Phoenix: kein eigener Test. Dafür bräuchte es ein Discord-Konto mit Nitro; das liegt hier nicht vor. Die Angaben kommen aus Discords Hilfeartikel und Presseberichten vom 19.&nbsp;November bis 11.&nbsp;Dezember 2026. Bilder von Discord oder aus Artikeln sind nur verlinkt, nicht kopiert.</li>
+    <li>„Unbelegt“ heißt: keine Quelle sagt, wie es sich in der Early Access verhält. Es heißt nicht, dass die Funktion fehlt.</li>
+    <li>Wer Phoenix hat, kann eigene Screenshots je Funktion liefern; dann kommen sie neben die ChatCraft-Bilder.</li>
+  </ul>
+</div></section>
+
+<section id="quellen"><div class="w">
+  <h2>Quellen</h2>
+  <ol class="src">
+    <li><a href="https://support.discord.com/hc/en-us/articles/45653406599575-How-to-Try-Discord-Phoenix-with-Nitro-Early-Access">Discord Support: How to Try Discord Phoenix with Nitro Early Access</a> (10.12.2026)</li>
+    <li><a href="https://arstechnica.com/gadgets/2026/12/discord-is-ditching-electron-for-a-new-rust-based-client/">Ars Technica: Discord is ditching Electron for a new Rust-based client</a> (11.12.2026)</li>
+    <li><a href="https://www.infoq.com/news/2026/11/discord-rust-rewrite-gpui-zed/">InfoQ: Discord Rust rewrite on GPUI</a> (19.11.2026)</li>
+    <li><a href="https://www.neoteo.com/en/discord-phoenix-performance-tests-show-different-results-by-metric">NeoTeo: Phoenix performance tests show different results by metric</a> (11.12.2026)</li>
+    <li><a href="https://thebenchmarque.com/articles/2026-12-12-discord-phoenix-rust-rebuild-ram-cpu-nitro-early-access-audit">The Benchmarque: RAM/CPU audit of the Nitro Early Access</a> (11.12.2026)</li>
+    <li><a href="https://www.notebookcheck.net/Discord-opens-early-access-to-its-Rust-based-Phoenix-client-to-Nitro-subscribers-including-on-Android.1474745.0.html">Notebookcheck: Early access including Android</a> (11.12.2026)</li>
+    <li><a href="https://discord.com/blog/every-voice-and-video-call-on-discord-is-now-end-to-end-encrypted">Discord Blog: Every voice and video call is now end-to-end encrypted</a> (18.05.2026)</li>
+    <li><a href="https://www.youtube.com/watch?v=MFZjSrTWq9g">Discord auf YouTube: We rewrote Discord in Rust</a> (Video, offizielle Bilder von Phoenix)</li>
+  </ol>
+</div></section>
+</main>
+<footer><div class="w">ChatCraft-Screenshots: eigene Aufnahmen. Discord und Phoenix sind Marken von Discord Inc.; diese Seite ist ein unabhängiger Vergleich.</div></footer>
+
+<dialog id="zoom"><form method="dialog"><button>Schließen</button></form><img id="zimg" alt=""></dialog>
+
+<script>
+{
+const L={y:'vorhanden',p:'teilweise',n:'fehlt',u:'unbelegt'};
+const groups=[
+ ['Chat und Nachrichten',[
+  ['servers-channels-members','Server, Kategorien, Kanäle','y','y','Matrix-Spaces werden zu Servern, Räume zu Kanälen. Ungelesen- und Erwähnungs-Badges an Server und Kanal.'],
+  ['home-dms','Direktnachrichten und Einladungen','y','y','Eigene DM-Liste mit Einladungen zum Annehmen oder Ablehnen.'],
+  ['markdown-reply','Markdown, Code-Blöcke, Spoiler','y','y','Fett, kursiv, durchgestrichen, Inline-Code, Spoiler, Code-Block mit Kopieren-Knopf.'],
+  ['reply-composer','Antworten','y','y','Antwort-Leiste über dem Eingabefeld; Zitat-Zeile über der Antwort.'],
+  ['thread-panel','Threads','y','y','Seitenpanel mit eigenem Eingabefeld; m.thread aus Matrix.'],
+  ['emoji-picker','Reaktionen und Emoji-Picker','p','y','Unicode-Emoji mit Suche und Zuletzt-benutzt. Eigene Server-Emoji, GIFs und Sticker fehlen.'],
+  ['hover-actions','Aktionsleiste beim Überfahren','y','y','Reagieren, Antworten, Thread, Mehr.'],
+  ['edit-last','Bearbeiten und Löschen','y','y','Pfeil hoch im leeren Feld bearbeitet die letzte eigene Nachricht.'],
+  ['pins','Angepinnte Nachrichten','y','y','Eigenes Panel je Kanal.'],
+  ['search','Suche','p','y','Sucht nur im geladenen Verlauf (dieser Kanal oder überall). Serverseitige Suche fehlt.'],
+  ['typing-1','Tipp-Anzeige','y','y','Zeile „… is typing…“ unter dem Eingabefeld.'],
+  ['mention-autocomplete','Erwähnungen mit Vervollständigung','y','y','@Name, #Kanal und :emoji: mit Tab.'],
+  ['slash-commands','Slash-Befehle','p','y','Eingebaute Befehle (/me, /shrug, /spoiler, /join, /topic, /invite …). Bot-Apps mit eigenen Befehlen fehlen.'],
+  ['upload-dialog','Datei-Upload','y','y','Über Plus-Knopf oder Drag-and-drop ins Fenster.']]],
+ ['Navigation und Konto',[
+  ['quick-switcher','Schnellwechsler (Strg+K)','y','y','Springt zu Kanal, DM oder Server.'],
+  ['account-switcher','Kontowechsel','y','y','Mehrere Matrix-Konten. Bei Phoenix eine der genannten Neuerungen, jetzt auch auf dem Desktop [1].'],
+  ['status','Online-Status','y','y','Online, Abwesend, Nicht stören, Unsichtbar.'],
+  ['member-profile','Profil und Moderation','p','y','Nachricht, Erwähnen, ID kopieren, Kicken, Bannen. Ein Rollen- und Rechte-Editor fehlt.'],
+  ['server-menu','Server-Menü','y','y','Kanal anlegen, Sprachkanal anlegen, Leute einladen, Server verlassen.']]],
+ ['Einstellungen',[
+  ['settings-account','Konto','y','y','Anzeigename, Statusnachricht, Homeserver, Geräte-ID, Abmelden.'],
+  ['settings-appearance','Darstellung','y','y','Drei Themes, Zoom, kompaktes Layout ohne Avatare.'],
+  ['theme-paper','Helles Theme „Paper“','y','y','Hell und dunkel, wie bei Discord.'],
+  ['theme-midnight','Dunkles Theme „Midnight“','y','y','Sehr dunkles Theme.'],
+  ['help-shortcuts','Tastenkürzel und Befehle','y','y','Übersicht über Kürzel, Slash-Befehle und Formatierung.'],
+  ['settings-performance','Leistungsanzeige','y','u','Speicher, Startzeit, UI-Zeit pro Bild. Für Phoenix ist keine solche Anzeige dokumentiert.']]]
+];
+const gaps=[
+ ['Sprachkanäle','n','y','Kanal wird gelistet; ein Klick zeigt „calling is not implemented yet“.','voice-channel'],
+ ['Video und Bildschirm teilen (Go Live)','n','u','Discord hat es; wie es sich in der Early Access verhält, ist nicht belegt [5].'],
+ ['Spiele-Overlay','n','u','Keine Quelle zum Overlay in Phoenix [5].'],
+ ['Activities und eingebettete Webinhalte','n','y','Phoenix nutzt dafür die Webview des Betriebssystems [3].'],
+ ['Benachrichtigungen einstellen, Stummschalten','n','y',''],
+ ['Rollen- und Rechte-Editor','n','y','ChatCraft zeigt Rollen (Admin, Moderator) nur an.'],
+ ['Weiterleiten, Umfragen','n','y',''],
+ ['GIFs, Sticker, eigene Emoji','n','y',''],
+ ['Link-Vorschau','n','y',''],
+ ['Bot-Apps','n','y','Matrix-Bots funktionieren als normale Mitglieder, ohne eigene Befehle im Client.'],
+ ['Mobile Apps','n','y','Phoenix gibt es für iOS und Android [1]; auf einem Xiaomi&nbsp;17 rund 20 bis 28&nbsp;% weniger Speicher [2][6].'],
+ ['Browser','p','n','ChatCraft hat einen WASM-Build, aber nur mit Demo-Backend. Phoenix gibt es in der Early Access nicht im Browser [1].'],
+ ['Screenreader','n','p','In ChatCraft ist AccessKit nicht eingeschaltet. Phoenix nutzt AccessKit; Zeds Bedienhilfen gelten als experimentell [2].'],
+ ['Fehlerbericht mit Logs','n','y','In Phoenix über „?“ → Send Feedback; Logs hängen standardmäßig an [1][2].'],
+ ['Geräte verifizieren, Schlüssel-Backup','n','—','Nötig für Matrix-Verschlüsselung; ohne sie kann ein neues Gerät alten Verlauf nicht lesen. Discord verschlüsselt Text nicht.']
+];
+const only=[
+ ['Offenes Protokoll (Matrix)','vorhanden','fehlt'],
+ ['Eigener Server (z. B. ESS Community)','vorhanden','fehlt'],
+ ['Föderation mit anderen Servern','vorhanden','fehlt'],
+ ['Ende-zu-Ende-Verschlüsselung für Text','vorhanden','fehlt'],
+ ['Ende-zu-Ende-Verschlüsselung für Anrufe','fehlt (keine Anrufe)','vorhanden (DAVE) [7]'],
+ ['Quelloffen','vorhanden','fehlt']
+];
+const ess=[
+ ['ess-05-sent','Mit ESS Community verbunden','Zwei echte Konten auf eigenem Synapse; 23 von 23 Prüfschritten bestanden.'],
+ ['ess-03-restored','Verschlüsselte DM','Schloss im Kopf, Systemzeilen. Nach einer Neuanmeldung bleibt alter Verlauf unlesbar, weil Geräteverifizierung fehlt.']
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const chip=(who,s)=>`<span class="chip ${s}">${who}: ${L[s]}</span>`;
+const card=(f,t,c,p,n)=>`<article class="card"><button data-img="img/${f}.webp" aria-label="${esc(t)} vergrößern"><img src="img/${f}.webp" alt="ChatCraft: ${esc(t)}" width="1400" height="860"></button><div class="b"><h4>${esc(t)}</h4><div class="st">${chip('ChatCraft',c)}${p?chip('Phoenix',p):''}</div><p>${esc(n)}</p></div></article>`;
+document.getElementById('groups').innerHTML=groups.map(([g,items])=>`<div class="grp"><h3>${g}</h3><div class="cards">${items.map(i=>card(...i)).join('')}</div></div>`).join('');
+const cell=s=>s==='—'?'<td>—</td>':`<td><span class="chip ${s}">${L[s]}</span></td>`;
+document.getElementById('gaps').innerHTML=gaps.map(([t,c,p,n,img])=>`<tr><td>${t}${img?` <button class="chip" data-img="img/${img}.webp" style="cursor:zoom-in;font:inherit;font-size:13px">Screenshot</button>`:''}</td>${cell(c)}${cell(p)}<td>${n}</td></tr>`).join('');
+document.getElementById('only').innerHTML=only.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('');
+document.getElementById('ess').innerHTML=ess.map(([f,t,n])=>card(f,t,'y','',n)).join('');
+const all=[...groups.flatMap(g=>g[1].map(i=>[i[2],i[3]])),...gaps.map(g=>[g[1],g[2]])];
+const cnt=(k,s)=>all.filter(x=>x[k]===s).length;
+document.getElementById('k-yes').textContent=cnt(0,'y');
+document.getElementById('k-part').textContent=cnt(0,'p');
+document.getElementById('k-no').textContent=cnt(0,'n');
+const N=all.length;
+const stack=(k,lab,sub)=>`<div class="row"><div class="l">${lab}<small>${sub}</small></div><div class="trk">${['y','p','u','n'].map(s=>`<i class="${s}" style="width:${cnt(k,s)/N*100}%" title="${L[s]}: ${cnt(k,s)}"></i>`).join('')}</div><div class="v">${cnt(k,'y')}/${N}</div></div>`;
+document.getElementById('overview').innerHTML=stack(0,'ChatCraft','eigene Prüfung')+stack(1,'Discord Phoenix','laut Quellen');
+const ram=[['Discord (Electron), ein PC','SynezOS über NeoTeo [4]',607],['Discord (Electron), Xiaomi 17','Gesamt-PSS, NeoTeo [4]',663],['Phoenix, Xiaomi 17','Gesamt-PSS, NeoTeo [4]',479],['Phoenix, zwei Konten','Screenshot des CTO, InfoQ [3]',290],['ChatCraft, 5.008 Nachrichten','eigene Messung, Release, Demo',129],['Phoenix, ein PC','SynezOS über NeoTeo [4]',58]];
+const rmax=700;
+document.getElementById('ram').innerHTML=ram.map(([a,b,v])=>`<div class="row"><div class="l">${a}<small>${b}</small></div><div class="trk"><i class="${a.startsWith('ChatCraft')?'y':a.startsWith('Phoenix')?'p':'n'}" style="width:${v/rmax*100}%"></i></div><div class="v">${v}</div></div>`).join('');
+const st=[['Discord (Electron), Desktop','Kaltstart, InfoQ [3]',5500,'5,5 s'],['Discord-App, mobil','InfoQ [3]',5000,'≈ 5 s'],['Phoenix, mobil','InfoQ [3]',2000,'< 2 s'],['Phoenix, Desktop','„nahezu sofort“, keine Zahl [3]',0,'–'],['ChatCraft, Desktop','erstes Bild, Demo, eigene Messung',86,'53–86 ms']];
+document.getElementById('start').innerHTML=st.map(([a,b,v,t])=>`<div class="row"><div class="l">${a}<small>${b}</small></div><div class="trk"><i class="${a.startsWith('ChatCraft')?'y':a.startsWith('Phoenix')?'p':'n'}" style="width:${Math.max(v/5500*100,v?0.6:0)}%"></i></div><div class="v">${t}</div></div>`).join('');
+const dlg=document.getElementById('zoom'),zi=document.getElementById('zimg');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-img]');if(!b)return;zi.src=b.dataset.img;zi.alt=b.getAttribute('aria-label')||'Screenshot';try{dlg.showModal()}catch(_){dlg.setAttribute('open','')}});
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+}
+</script>
+</body>
+</html>
