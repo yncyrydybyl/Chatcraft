@@ -77,7 +77,7 @@ footer{padding:28px 0 48px;font-size:14px;color:var(--mute);border-top:1px solid
 </header>
 
 <nav class="scroll" aria-label="Abschnitte">
-  <a href="#ueberblick">Überblick</a><a href="#leistung">Leistung</a><a href="#funktionen">Funktionen mit Screenshots</a><a href="#luecken">Lücken</a><a href="#nur-chatcraft">Nur ChatCraft</a><a href="#fehler">Gefundene Fehler</a><a href="#methode">Methode</a><a href="#quellen">Quellen</a>
+  <a href="#ueberblick">Überblick</a><a href="#leistung">Leistung</a><a href="#technik">Technik &amp; Stack</a><a href="#funktionen">Funktionen mit Screenshots</a><a href="#luecken">Lücken</a><a href="#nur-chatcraft">Nur ChatCraft</a><a href="#fehler">Gefundene Fehler</a><a href="#methode">Methode</a><a href="#quellen">Quellen</a>
 </nav>
 
 <main>
@@ -97,6 +97,27 @@ footer{padding:28px 0 48px;font-size:14px;color:var(--mute);border-top:1px solid
   <h3 style="margin-top:34px">Start bis zum ersten Bild</h3>
   <div class="bars" id="start"></div>
   <p class="note">ChatCraft wurde im Demo-Modus gemessen, ohne Netzwerk und ohne Anmeldung. Eine Messung mit angemeldetem Matrix-Konto fehlt noch. Den Wert „10× weniger RAM“ belegt nur ein einzelner Nutzer-Screenshot [5].</p>
+</div></section>
+
+<section id="technik"><div class="w">
+  <h2>Technik &amp; Stack im Detail</h2>
+  <p class="lead">Dieser Teil braucht keine Phoenix-Screenshots: Beide Stacks sind in ihren Kernteilen quelloffen und dokumentiert. Verglichen wird, was belegbar ist – UI-Framework, Reife, Barrierefreiheit und Verschlüsselung.</p>
+  <table class="stack"><thead><tr><th>Dimension</th><th>ChatCraft</th><th>Discord Phoenix</th></tr></thead><tbody id="stack"></tbody></table>
+
+  <div class="two" style="margin-top:34px">
+    <div>
+      <h3>Rendering: zwei GPU-Wege</h3>
+      <p>ChatCraft nutzt <b>egui</b> über eframe mit dem <b>glow</b>-Backend (OpenGL). egui ist ein reiner Immediate-Mode-Ansatz: Das UI wird jedes Bild neu aus dem Zustand aufgebaut, als Dreiecke an die GPU gegeben. Das ist einfach und schnell, hat aber Grenzen bei Textlayout und Bedienhilfen.</p>
+      <p><b>GPUI</b> (aus Zed) ist ein Hybrid aus Immediate- und Retained-Mode und zeichnet jedes Primitiv – Rechteck, Rahmen, Schatten, Glyphe, Icon, Bild – mit einem eigenen Shader direkt auf der GPU [9][10]. Das Ziel ist 120 FPS. Laut Berichten tauscht GPUI dafür ausgereiftes Textlayout, IME, Screenreader und RTL ein [3]. GPUI ist Apache 2.0 und noch vor 1.0, mit Breaking Changes zwischen Versionen [10].</p>
+    </div>
+    <div>
+      <h3>Verschlüsselung: gegensätzliche Abdeckung</h3>
+      <p>ChatCraft erbt von <b>matrix-rust-sdk</b> die Verschlüsselung über <b>vodozemac</b> (Olm/Megolm): Olm ist ein Double-Ratchet pro Gerät, Megolm ein Gruppen-Ratchet pro Raum. Damit sind <b>Textnachrichten</b> Ende-zu-Ende-verschlüsselt – aber erst nach Geräteverifizierung lesbar.</p>
+      <p>Discords <b>DAVE</b> nutzt <b>MLS</b> (Messaging Layer Security) für den Gruppenschlüssel und WebRTC-Encoded-Transforms für die Verschlüsselung jedes Medien-Frames [11]. Abgedeckt sind nur <b>Sprach- und Videoanrufe</b>, nicht der Text. Das Whitepaper ist offen, die Bibliothek (libdave) ebenfalls, Trail of Bits hat geprüft [11]. Der „Voice Privacy Code“ ist der MLS-Epoch-Authenticator.</p>
+      <p class="note">Kurz: Matrix verschlüsselt den Text, DAVE die Anrufe. ChatCraft hat keine Anrufe, Discord verschlüsselt den Text nicht.</p>
+    </div>
+  </div>
+  <p class="note" style="margin-top:20px">Hinweis zur Barrierefreiheit: <b>egui</b> kann AccessKit einbinden, in ChatCraft ist das Feature aber nicht aktiviert (eframe mit <code>default-features = false</code> ohne <code>accesskit</code>). GPUI nutzt AccessKit auf macOS, Windows und Linux; im Web läuft Bedienhilfe dort über das DOM [12]. Beide Projekte zielen also auf denselben Unterbau – ChatCraft müsste ihn nur einschalten.</p>
 </div></section>
 
 <section id="funktionen"><div class="w">
@@ -152,6 +173,11 @@ footer{padding:28px 0 48px;font-size:14px;color:var(--mute);border-top:1px solid
     <li><a href="https://www.notebookcheck.net/Discord-opens-early-access-to-its-Rust-based-Phoenix-client-to-Nitro-subscribers-including-on-Android.1474745.0.html">Notebookcheck: Early access including Android</a> (11.12.2026)</li>
     <li><a href="https://discord.com/blog/every-voice-and-video-call-on-discord-is-now-end-to-end-encrypted">Discord Blog: Every voice and video call is now end-to-end encrypted</a> (18.05.2026)</li>
     <li><a href="https://www.youtube.com/watch?v=MFZjSrTWq9g">Discord auf YouTube: We rewrote Discord in Rust</a> (Video, offizielle Bilder von Phoenix)</li>
+    <li><a href="https://zed.dev/blog/videogame">Zed: Leveraging Rust and the GPU to render user interfaces at 120 FPS</a> (GPUI-Rendering)</li>
+    <li><a href="https://github.com/zed-industries/zed/blob/main/crates/gpui/README.md">GPUI README, Zed-Repository</a> (Apache 2.0, Hybrid Immediate/Retained Mode)</li>
+    <li><a href="https://daveprotocol.com/">DAVE-Protokoll: Whitepaper und Spezifikation</a> (MLS + WebRTC Encoded Transforms); <a href="https://github.com/discord/dave-protocol">github.com/discord/dave-protocol</a></li>
+    <li><a href="https://accesskit.dev">AccessKit</a> (Barrierefreiheits-Unterbau); <a href="https://github.com/AccessKit/accesskit">github.com/AccessKit/accesskit</a></li>
+    <li><a href="https://github.com/matrix-org/matrix-rust-sdk">matrix-rust-sdk</a> und <a href="https://github.com/matrix-org/vodozemac">vodozemac</a> (Olm/Megolm), die Verschlüsselungsbasis von ChatCraft</li>
   </ol>
 </div></section>
 </main>
@@ -228,6 +254,17 @@ document.getElementById('groups').innerHTML=groups.map(([g,items])=>`<div class=
 const cell=s=>s==='—'?'<td>—</td>':`<td><span class="chip ${s}">${L[s]}</span></td>`;
 document.getElementById('gaps').innerHTML=gaps.map(([t,c,p,n,img])=>`<tr><td>${t}${img?` <button class="chip" data-img="img/${img}.webp" style="cursor:zoom-in;font:inherit;font-size:13px">Screenshot</button>`:''}</td>${cell(c)}${cell(p)}<td>${n}</td></tr>`).join('');
 document.getElementById('only').innerHTML=only.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('');
+const stackRows=[
+ ['UI-Framework','egui (Immediate Mode)','GPUI aus Zed (Hybrid Immediate/Retained) [9][10]'],
+ ['Grafik-Backend','glow / OpenGL über eframe','Eigene Shader pro Primitiv, GPU-first [9]'],
+ ['Reifegrad','egui 0.38, stabil nutzbar','GPUI vor 1.0, Breaking Changes zwischen Versionen [10]'],
+ ['Lizenz','quelloffen (ganze App)','GPUI Apache 2.0; Discord-Client selbst nicht offen [10]'],
+ ['Barrierefreiheit','AccessKit vorhanden, aber nicht aktiviert','AccessKit auf Desktop, DOM im Web; gilt als experimentell [2][12]'],
+ ['Web','eigener WASM-Build (nur Demo)','HTML + WASM statt GPUI; Early Access nicht im Browser [1][3]'],
+ ['Verschlüsselung','Olm/Megolm über vodozemac – für Text','DAVE: MLS + WebRTC-Transforms – für Anrufe [11]'],
+ ['Verschlüsselung geprüft','Matrix/vodozemac, offen','DAVE von Trail of Bits auditiert, Whitepaper offen [11]']
+];
+document.getElementById('stack').innerHTML=stackRows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
 document.getElementById('ess').innerHTML=ess.map(([f,t,n])=>card(f,t,'y','',n)).join('');
 const all=[...groups.flatMap(g=>g[1].map(i=>[i[2],i[3]])),...gaps.map(g=>[g[1],g[2]])];
 const cnt=(k,s)=>all.filter(x=>x[k]===s).length;
