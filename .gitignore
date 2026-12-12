@@ -1,3 +1,4 @@
 /target
 /dist
 *.log
+checks/craft-anything/results/project.cany/

@@ -1,0 +1,10 @@
+{
+  "messages_loaded": 5008,
+  "app_ready_ms": 47.8,
+  "first_frame_ms": 61.3,
+  "frame_ui_mean_ms": 1.109,
+  "frame_ui_p95_ms": 1.455,
+  "idle_frames_in_3s": 4,
+  "rss": "129.3 MB",
+  "peak_rss": "129.3 MB"
+}

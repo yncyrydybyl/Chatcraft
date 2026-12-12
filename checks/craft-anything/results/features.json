@@ -1,0 +1,326 @@
+[
+ {
+  "key": "servers",
+  "feature": "Servers: create and switch between communities",
+  "query": "Create a server",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_0eaea41a401c1ec23ed4676de1d8d40c206e5c7b5f618c41165a1473468d9506",
+  "found": true
+ },
+ {
+  "key": "channels",
+  "feature": "Text channels in a server",
+  "query": "Create channel",
+  "hits": 2,
+  "false_positive": "",
+  "evidence_id": "ev_71e6659573776f0690b4a61e095b335cf20201b6fc3a7fbde001f8639e2a99f3",
+  "found": true
+ },
+ {
+  "key": "categories",
+  "feature": "Channel categories",
+  "query": "source:crates/chatcraft-matrix/src/rooms.rs:74:52",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_0cce7d9cf8b0b05ece16078ecc9e54cc3fd5a6ddea0c4f37d8eed3906743993e",
+  "found": true
+ },
+ {
+  "key": "dms",
+  "feature": "Direct messages",
+  "query": "New direct message",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_013c8600a68473e37da5298e1b285268736e212441a0ac6fa40b39d5b6a0c785",
+  "found": true
+ },
+ {
+  "key": "threads",
+  "feature": "Threads",
+  "query": "Reply in thread",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_21a0f583b4d9b315d8c7a3403e715cb15f493a528f5fe5a800f9079f02d62195",
+  "found": true
+ },
+ {
+  "key": "replies",
+  "feature": "Replies that quote the original",
+  "query": "Original message not loaded",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_5cb67525929e60f27c575e97715205ddf99f0e936999b138596f78de1f4d45e5",
+  "found": true
+ },
+ {
+  "key": "reactions",
+  "feature": "Emoji reactions",
+  "query": "Add reaction",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_5fa37a15f34fd2eacb530a71ab0115fb57d35536f685ae94f56ce66427ee625c",
+  "found": true
+ },
+ {
+  "key": "emoji",
+  "feature": "Emoji picker with recents",
+  "query": "Clear recent emoji",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_5509a36da098e41972d904d54d672116081c9e6add78a5c09e664f4e2116a5a7",
+  "found": true
+ },
+ {
+  "key": "edit",
+  "feature": "Edit sent messages",
+  "query": "Edit your last message",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_1e7e5f64e0ab0382845059488fec5e344e1867f163e3fb12c1a57093bee40526",
+  "found": true
+ },
+ {
+  "key": "pins",
+  "feature": "Pinned messages",
+  "query": "Pinned messages",
+  "hits": 2,
+  "false_positive": "",
+  "evidence_id": "ev_a507f512dcaf20333b0e3d59e63cede162f8362a95d46b31bada97c279cb8587",
+  "found": true
+ },
+ {
+  "key": "search",
+  "feature": "Message search with jump-to",
+  "query": "Jump to message",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_a74f1d46786abc33383e7515ae15a1a53dd8a6b468a795ba4fa057c890684985",
+  "found": true
+ },
+ {
+  "key": "switcher",
+  "feature": "Quick switcher",
+  "query": "Where would you like to go?",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_a4e579fae3eb0488d5b9e5c90152d715c0f74cfbb637ef69531b7f98053cfc4e",
+  "found": true
+ },
+ {
+  "key": "members",
+  "feature": "Member list with roles",
+  "query": "Loading members\u2026",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_8a08eb8c4194cfe071cabf71503c30834e09c982e470bc8db4d121499d615f64",
+  "found": true
+ },
+ {
+  "key": "presence",
+  "feature": "Presence and custom status",
+  "query": "Set status",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_d41110bb730d5a78c5211f47ade59da72dc2f26b5bca3d12763af5e5240a2aed",
+  "found": true
+ },
+ {
+  "key": "typing",
+  "feature": "Typing indicators",
+  "query": "Let others see when I'm typing",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_ad4593b213d090e31e627eef0d9d2ba3ea44cb9f2514257b6b813bd4c030bae6",
+  "found": true
+ },
+ {
+  "key": "upload",
+  "feature": "File upload with drag and drop",
+  "query": "Upload a file (or drag & drop)",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_ac2d3ea6bd30036bab86b504d342eb6b09fe448c4b56bfc4ba5418656ed0449b",
+  "found": true
+ },
+ {
+  "key": "markdown",
+  "feature": "Markdown with spoilers and code blocks",
+  "query": "Spoiler: click to reveal",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_5a71a0d79b56a5494ec1ae84c6a20f8173a1819ab25e40e4cf36fba7e95fd5e3",
+  "found": true
+ },
+ {
+  "key": "slash",
+  "feature": "Slash commands",
+  "query": "Complete command, @mention or :emoji:",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_46d2753f37cd34f4167565da7b1cc3b7048fbfcb426c7116ba73d89964065598",
+  "found": true
+ },
+ {
+  "key": "invites",
+  "feature": "Invites (send, accept, decline)",
+  "query": "Invite people",
+  "hits": 2,
+  "false_positive": "",
+  "evidence_id": "ev_f4bcabc960b87ed2cda0da3d53b70700516fc19d76c08242acb5bf3d4a229ad5",
+  "found": true
+ },
+ {
+  "key": "unread",
+  "feature": "Unread state and mark as read",
+  "query": "Mark as read",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_d5e478f13510a796ccaa875121faa78d9b442b58c27c58a864ecc18fbf8536e2",
+  "found": true
+ },
+ {
+  "key": "accounts",
+  "feature": "Multi-account switcher",
+  "query": "Switch account",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_3832d4b37b0cb5f01fb258bd850bcbbd49722a1d4720803c5e46b8ba9979a1b0",
+  "found": true
+ },
+ {
+  "key": "themes",
+  "feature": "Themes",
+  "query": "Midnight",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_7246970c103bd255bc480f31d91d941d858e8e4cb862130b0f2ff250ec65e368",
+  "found": true
+ },
+ {
+  "key": "e2ee",
+  "feature": "End-to-end encryption",
+  "query": "End-to-end encrypted",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_309bb73f409438552d98e4b309a0c5992ebffb6e324d721fb89e7c0e3b4ffe28",
+  "found": true
+ },
+ {
+  "key": "shortcuts",
+  "feature": "Keyboard shortcuts",
+  "query": "Help & shortcuts",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_f07d02560b0d10c061550d38b07612672560e40042a35e60f7bb98cbdd4c06a9",
+  "found": true
+ },
+ {
+  "key": "perfpanel",
+  "feature": "In-app performance panel",
+  "query": "Startup to first frame",
+  "hits": 1,
+  "false_positive": "",
+  "evidence_id": "ev_1ad20f68f2cbb5506048d69e3c342e083f0eb794aad3fd411dc11653b8357124",
+  "found": true
+ },
+ {
+  "key": "voice",
+  "feature": "Voice channels: join and talk",
+  "query": "Join voice",
+  "hits": 0,
+  "false_positive": "",
+  "evidence_id": "ev_b82a6b1b3bf3404b24785393cef83a77df3cfb5342272f100e14c8907c460b5f",
+  "found": false
+ },
+ {
+  "key": "video",
+  "feature": "Video calls and screen sharing",
+  "query": "Share your screen",
+  "hits": 0,
+  "false_positive": "",
+  "evidence_id": "ev_8f74e4ec005b4fbaeda01acf78b78d654fdec39c431a26d4c3a35f27782ccce8",
+  "found": false
+ },
+ {
+  "key": "verify",
+  "feature": "Device verification",
+  "query": "Verify this device",
+  "hits": 1,
+  "false_positive": "only hit is ChatCraft's own 'Verify this device to read history' notice; no verification UI",
+  "evidence_id": "ev_50a4064715e52c94b68ca3615e264f2162ccaa13c206c8137927c82b77ca7a76",
+  "found": false
+ },
+ {
+  "key": "mute",
+  "feature": "Per-channel notification settings and mute",
+  "query": "Mute channel",
+  "hits": 0,
+  "false_positive": "",
+  "evidence_id": "ev_21b1c9ed90f990b43d2551d41db574935752436cafcf0a10ff6eb65ed5751beb",
+  "found": false
+ },
+ {
+  "key": "desknotif",
+  "feature": "Desktop notifications",
+  "query": "Notifications",
+  "hits": 2,
+  "false_positive": "hits are matrix-sdk/ruma type names such as UnreadNotificationsCount",
+  "evidence_id": "ev_09d7c298c0669f6fecc9cd16cfb0ee9bc50591bef1fff0764158a9205e6c24b3",
+  "found": false
+ },
+ {
+  "key": "roles",
+  "feature": "Role and permission editor",
+  "query": "Manage roles",
+  "hits": 0,
+  "false_positive": "",
+  "evidence_id": "ev_9c8ff16fec941a495580c10cdc475cb91f68d8a21bd95dc4e6bed3c8b845ac49",
+  "found": false
+ },
+ {
+  "key": "forward",
+  "feature": "Forward a message",
+  "query": "Forward",
+  "hits": 8,
+  "false_positive": "hits are library text such as room-key forwarding",
+  "evidence_id": "ev_9e81abe89ec3bfb584f282e4025d54e6ea50e00678237baf056819fe159de4e7",
+  "found": false
+ },
+ {
+  "key": "polls",
+  "feature": "Polls",
+  "query": "Create a poll",
+  "hits": 0,
+  "false_positive": "",
+  "evidence_id": "ev_0caf11a6860d40d74bd8ee1db9204eecdc5ff86a8fb74537848b66821a1205e4",
+  "found": false
+ },
+ {
+  "key": "gifs",
+  "feature": "GIF and sticker picker",
+  "query": "Stickers",
+  "hits": 0,
+  "false_positive": "",
+  "evidence_id": "ev_cf0ba3db246e9ba1bd017d68aeb91798250d6195463a24bb1c72185c67857efe",
+  "found": false
+ },
+ {
+  "key": "embeds",
+  "feature": "Link previews",
+  "query": "Link preview",
+  "hits": 0,
+  "false_positive": "",
+  "evidence_id": "ev_997f0ab8a0e24af8269302f973f334ffa062251acfd72dafed93c555892541d4",
+  "found": false
+ },
+ {
+  "key": "sso",
+  "feature": "Single sign-on login",
+  "query": "Single sign-on",
+  "hits": 0,
+  "false_positive": "",
+  "evidence_id": "ev_b7ef69342bc37eae5d5199b6b33523c85c51b8e4cfa1202ec0bc37447b3dd4aa",
+  "found": false
+ }
+]

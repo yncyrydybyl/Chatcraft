@@ -1,0 +1,37 @@
+# key	feature	evidence query (UI text in the release binary, or source:<file>:<offset>:<lines>)	known false positive
+servers	Servers: create and switch between communities	Create a server	
+channels	Text channels in a server	Create channel	
+categories	Channel categories	source:crates/chatcraft-matrix/src/rooms.rs:74:52	
+dms	Direct messages	New direct message	
+threads	Threads	Reply in thread	
+replies	Replies that quote the original	Original message not loaded	
+reactions	Emoji reactions	Add reaction	
+emoji	Emoji picker with recents	Clear recent emoji	
+edit	Edit sent messages	Edit your last message	
+pins	Pinned messages	Pinned messages	
+search	Message search with jump-to	Jump to message	
+switcher	Quick switcher	Where would you like to go?	
+members	Member list with roles	Loading members…	
+presence	Presence and custom status	Set status	
+typing	Typing indicators	Let others see when I'm typing	
+upload	File upload with drag and drop	Upload a file (or drag & drop)	
+markdown	Markdown with spoilers and code blocks	Spoiler: click to reveal	
+slash	Slash commands	Complete command, @mention or :emoji:	
+invites	Invites (send, accept, decline)	Invite people	
+unread	Unread state and mark as read	Mark as read	
+accounts	Multi-account switcher	Switch account	
+themes	Themes	Midnight	
+e2ee	End-to-end encryption	End-to-end encrypted	
+shortcuts	Keyboard shortcuts	Help & shortcuts	
+perfpanel	In-app performance panel	Startup to first frame	
+voice	Voice channels: join and talk	Join voice	
+video	Video calls and screen sharing	Share your screen	
+verify	Device verification	Verify this device	only hit is ChatCraft's own 'Verify this device to read history' notice; no verification UI
+mute	Per-channel notification settings and mute	Mute channel	
+desknotif	Desktop notifications	Notifications	hits are matrix-sdk/ruma type names such as UnreadNotificationsCount
+roles	Role and permission editor	Manage roles	
+forward	Forward a message	Forward	hits are library text such as room-key forwarding
+polls	Polls	Create a poll	
+gifs	GIF and sticker picker	Stickers	
+embeds	Link previews	Link preview	
+sso	Single sign-on login	Single sign-on	

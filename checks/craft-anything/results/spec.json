@@ -1,0 +1,220 @@
+{
+ "specification": {
+  "goal": "ChatCraft: a native Rust community-chat client on Matrix, measured against a clean-room feature list of a modern community chat client",
+  "expectations": [
+   {
+    "description": "Pure Rust native program, no Electron/Chromium runtime",
+    "evidence_ids": [
+     "ev_ef1369a19cedb1ad9cb20c5f4ec19f673f25617d6a21b96c30a708b9a5f29f76",
+     "ev_d99f34564aba9798753a4d314182ad9e8f75c2b0d29bfaf6d0c384d9c5440ecc"
+    ]
+   },
+   {
+    "description": "Phoenix-style performance with 5008 messages: 129.3 MB RSS, 61.3 ms to first frame, 1.109 ms UI per frame, 4 frames in 3 s idle",
+    "evidence_ids": [
+     "ev_8426adb241cbfc55576728b2725c1b27612d2f426746e5554762bf4cf0909c4c"
+    ]
+   },
+   {
+    "description": "Unit tests pass (25 passed, 0 failed)",
+    "evidence_ids": [
+     "ev_b0db52687b9142654ffef555cb41acb54277c6ea2fc4b5d9028cf6ce42843c5b"
+    ]
+   },
+   {
+    "description": "Servers: create and switch between communities",
+    "evidence_ids": [
+     "ev_0eaea41a401c1ec23ed4676de1d8d40c206e5c7b5f618c41165a1473468d9506"
+    ]
+   },
+   {
+    "description": "Text channels in a server",
+    "evidence_ids": [
+     "ev_71e6659573776f0690b4a61e095b335cf20201b6fc3a7fbde001f8639e2a99f3"
+    ]
+   },
+   {
+    "description": "Channel categories",
+    "evidence_ids": [
+     "ev_0cce7d9cf8b0b05ece16078ecc9e54cc3fd5a6ddea0c4f37d8eed3906743993e"
+    ]
+   },
+   {
+    "description": "Direct messages",
+    "evidence_ids": [
+     "ev_013c8600a68473e37da5298e1b285268736e212441a0ac6fa40b39d5b6a0c785"
+    ]
+   },
+   {
+    "description": "Threads",
+    "evidence_ids": [
+     "ev_21a0f583b4d9b315d8c7a3403e715cb15f493a528f5fe5a800f9079f02d62195"
+    ]
+   },
+   {
+    "description": "Replies that quote the original",
+    "evidence_ids": [
+     "ev_5cb67525929e60f27c575e97715205ddf99f0e936999b138596f78de1f4d45e5"
+    ]
+   },
+   {
+    "description": "Emoji reactions",
+    "evidence_ids": [
+     "ev_5fa37a15f34fd2eacb530a71ab0115fb57d35536f685ae94f56ce66427ee625c"
+    ]
+   },
+   {
+    "description": "Emoji picker with recents",
+    "evidence_ids": [
+     "ev_5509a36da098e41972d904d54d672116081c9e6add78a5c09e664f4e2116a5a7"
+    ]
+   },
+   {
+    "description": "Edit sent messages",
+    "evidence_ids": [
+     "ev_1e7e5f64e0ab0382845059488fec5e344e1867f163e3fb12c1a57093bee40526"
+    ]
+   },
+   {
+    "description": "Pinned messages",
+    "evidence_ids": [
+     "ev_a507f512dcaf20333b0e3d59e63cede162f8362a95d46b31bada97c279cb8587"
+    ]
+   },
+   {
+    "description": "Message search with jump-to",
+    "evidence_ids": [
+     "ev_a74f1d46786abc33383e7515ae15a1a53dd8a6b468a795ba4fa057c890684985"
+    ]
+   },
+   {
+    "description": "Quick switcher",
+    "evidence_ids": [
+     "ev_a4e579fae3eb0488d5b9e5c90152d715c0f74cfbb637ef69531b7f98053cfc4e"
+    ]
+   },
+   {
+    "description": "Member list with roles",
+    "evidence_ids": [
+     "ev_8a08eb8c4194cfe071cabf71503c30834e09c982e470bc8db4d121499d615f64"
+    ]
+   },
+   {
+    "description": "Presence and custom status",
+    "evidence_ids": [
+     "ev_d41110bb730d5a78c5211f47ade59da72dc2f26b5bca3d12763af5e5240a2aed"
+    ]
+   },
+   {
+    "description": "Typing indicators",
+    "evidence_ids": [
+     "ev_ad4593b213d090e31e627eef0d9d2ba3ea44cb9f2514257b6b813bd4c030bae6"
+    ]
+   },
+   {
+    "description": "File upload with drag and drop",
+    "evidence_ids": [
+     "ev_ac2d3ea6bd30036bab86b504d342eb6b09fe448c4b56bfc4ba5418656ed0449b"
+    ]
+   },
+   {
+    "description": "Markdown with spoilers and code blocks",
+    "evidence_ids": [
+     "ev_5a71a0d79b56a5494ec1ae84c6a20f8173a1819ab25e40e4cf36fba7e95fd5e3"
+    ]
+   },
+   {
+    "description": "Slash commands",
+    "evidence_ids": [
+     "ev_46d2753f37cd34f4167565da7b1cc3b7048fbfcb426c7116ba73d89964065598"
+    ]
+   },
+   {
+    "description": "Invites (send, accept, decline)",
+    "evidence_ids": [
+     "ev_f4bcabc960b87ed2cda0da3d53b70700516fc19d76c08242acb5bf3d4a229ad5"
+    ]
+   },
+   {
+    "description": "Unread state and mark as read",
+    "evidence_ids": [
+     "ev_d5e478f13510a796ccaa875121faa78d9b442b58c27c58a864ecc18fbf8536e2"
+    ]
+   },
+   {
+    "description": "Multi-account switcher",
+    "evidence_ids": [
+     "ev_3832d4b37b0cb5f01fb258bd850bcbbd49722a1d4720803c5e46b8ba9979a1b0"
+    ]
+   },
+   {
+    "description": "Themes",
+    "evidence_ids": [
+     "ev_7246970c103bd255bc480f31d91d941d858e8e4cb862130b0f2ff250ec65e368"
+    ]
+   },
+   {
+    "description": "End-to-end encryption",
+    "evidence_ids": [
+     "ev_309bb73f409438552d98e4b309a0c5992ebffb6e324d721fb89e7c0e3b4ffe28"
+    ]
+   },
+   {
+    "description": "Keyboard shortcuts",
+    "evidence_ids": [
+     "ev_f07d02560b0d10c061550d38b07612672560e40042a35e60f7bb98cbdd4c06a9"
+    ]
+   },
+   {
+    "description": "In-app performance panel",
+    "evidence_ids": [
+     "ev_1ad20f68f2cbb5506048d69e3c342e083f0eb794aad3fd411dc11653b8357124"
+    ]
+   },
+   {
+    "description": "Voice channels: join and talk",
+    "evidence_ids": []
+   },
+   {
+    "description": "Video calls and screen sharing",
+    "evidence_ids": []
+   },
+   {
+    "description": "Device verification",
+    "evidence_ids": []
+   },
+   {
+    "description": "Per-channel notification settings and mute",
+    "evidence_ids": []
+   },
+   {
+    "description": "Desktop notifications",
+    "evidence_ids": []
+   },
+   {
+    "description": "Role and permission editor",
+    "evidence_ids": []
+   },
+   {
+    "description": "Forward a message",
+    "evidence_ids": []
+   },
+   {
+    "description": "Polls",
+    "evidence_ids": []
+   },
+   {
+    "description": "GIF and sticker picker",
+    "evidence_ids": []
+   },
+   {
+    "description": "Link previews",
+    "evidence_ids": []
+   },
+   {
+    "description": "Single sign-on login",
+    "evidence_ids": []
+   }
+  ]
+ }
+}
