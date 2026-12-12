@@ -1,9 +1,12 @@
 #!/bin/bash
-SS=/tmp/claude-0/s/833245667093/scratchpad; OUT=$SS/cmp/shots; mkdir -p $OUT; rm -f $OUT/*.png
+# Takes the ChatCraft screenshots used in index.html (demo backend, 1400x860).
+# Needs xdotool, ImageMagick and an X server on :99, e.g. `Xvfb :99 -screen 0 1400x860x24 &`.
+# Run from the repository root after `cargo build --release`.
+SS=$(mktemp -d); OUT=$SS/shots; mkdir -p "$OUT"; echo "screenshots go to $OUT"
 export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
 pkill -f "chatcraft --demo"; sleep 1
-rm -rf $SS/demohome; mkdir -p $SS/demohome
-(HOME=$SS/demohome nohup /home/user/Chatcraft/target/release/chatcraft --demo > $SS/demo.log 2>&1 &)
+mkdir -p "$SS/demohome"
+(HOME=$SS/demohome nohup "$PWD/target/release/chatcraft" --demo > "$SS/demo.log" 2>&1 &)
 for i in $(seq 1 30); do WID=$(xdotool search --name ChatCraft 2>/dev/null | head -1); [ -n "$WID" ] && break; sleep 1; done
 xdotool windowmove $WID 0 0 windowsize $WID 1400 860; sleep 3
 shot() { sleep ${2:-1}; import -window root -crop 1400x860+0+0 $OUT/$1.png; }
