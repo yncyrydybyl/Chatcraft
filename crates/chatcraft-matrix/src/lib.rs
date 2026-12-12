@@ -38,6 +38,7 @@ use matrix_sdk::{
             room::{Visibility, create_room::v3::Request as CreateRoomRequest},
             uiaa,
         },
+        api::error::{ErrorKind, RetryAfter},
         events::{
             AnySyncEphemeralRoomEvent, AnySyncTimelineEvent,
             reaction::ReactionEventContent,
@@ -321,13 +322,16 @@ impl Backend {
                 let client = self.client().await?;
                 let id = OwnedRoomOrAliasId::try_from(alias_or_id.as_str()).context("expected #alias:server or !id:server")?;
                 let room = client.join_room_by_id_or_alias(&id, &[]).await?;
+                learn_encryption(&room).await;
                 self.emit.emit(Event::Notice(format!("Joined {alias_or_id}")));
                 self.publish_rooms().await;
                 self.emit.emit(Event::Notice(format!("open:{}", room.room_id())));
                 Ok(())
             }
             Command::AcceptInvite { channel } => {
-                self.room(&channel).await?.join().await?;
+                let room = self.room(&channel).await?;
+                room.join().await?;
+                learn_encryption(&room).await;
                 self.publish_rooms().await;
                 Ok(())
             }
@@ -370,8 +374,9 @@ impl Backend {
                 let uid = OwnedUserId::try_from(user.as_str())?;
                 let room = match client.get_dm_room(&uid) {
                     Some(r) => r,
-                    None => client.create_dm(&uid).await?,
+                    None => retry_rate_limited(|| client.create_dm(&uid)).await?,
                 };
+                learn_encryption(&room).await;
                 self.publish_rooms().await;
                 self.emit.emit(Event::Notice(format!("open:{}", room.room_id())));
                 Ok(())
@@ -835,7 +840,7 @@ impl Backend {
         req.name = Some(name.clone());
         req.creation_content = Some(Raw::from_json_string(r#"{"type":"m.space"}"#.into())?);
         req.visibility = Visibility::Private;
-        let space = client.create_room(req).await?;
+        let space = retry_rate_limited(|| client.create_room(req.clone())).await?;
         // Every server starts with a #general channel.
         self.create_channel(Some(space.room_id().to_string()), "general".into(), None, ChannelKind::Text).await?;
         self.emit.emit(Event::Notice(format!("Created server {name}")));
@@ -856,7 +861,7 @@ impl Backend {
         if kind == ChannelKind::Voice {
             req.creation_content = Some(Raw::from_json_string(r#"{"type":"org.matrix.msc3417.call"}"#.into())?);
         }
-        let room = client.create_room(req).await?;
+        let room = retry_rate_limited(|| client.create_room(req.clone())).await?;
         if let Some(space_id) = server.filter(|s| s != chatcraft_core::HOME) {
             let space = self.room(&space_id).await?;
             let via = client.user_id().map(|u| u.server_name().to_string()).unwrap_or_default();
@@ -880,6 +885,50 @@ impl Backend {
             self.emit.emit(Event::ChannelUpsert(c));
         }
     }
+}
+
+/// A freshly joined or created room has no synced state yet, so its encryption
+/// state is "unknown" and the channel list would show it as unencrypted. Ask the
+/// server once. Must not run inside the sync callback (it takes the store lock).
+async fn learn_encryption(room: &Room) {
+    if let Err(e) = room.request_encryption_state().await {
+        tracing::warn!(room = %room.room_id(), "couldn't fetch encryption state: {e}");
+    }
+}
+
+/// matrix-sdk never retries room creation (a lost response could create a
+/// duplicate room), but a 429 means the server refused the request, so trying
+/// again after the delay it asks for is safe. Busy servers such as ESS hit this
+/// when a server, its channels and a DM are created in quick succession.
+async fn retry_rate_limited<T, Fut>(mut attempt: impl FnMut() -> Fut) -> matrix_sdk::Result<T>
+where
+    Fut: std::future::Future<Output = matrix_sdk::Result<T>>,
+{
+    let mut tries = 0;
+    loop {
+        match attempt().await {
+            Err(e) if tries < 5 => match rate_limit_delay(&e) {
+                Some(wait) => {
+                    tries += 1;
+                    tracing::info!(?wait, "rate limited, retrying");
+                    tokio::time::sleep(wait).await;
+                }
+                None => return Err(e),
+            },
+            result => return result,
+        }
+    }
+}
+
+/// How long the server asked us to wait, if `e` is a 429 (`M_LIMIT_EXCEEDED`).
+fn rate_limit_delay(e: &matrix_sdk::Error) -> Option<Duration> {
+    let ErrorKind::LimitExceeded(data) = e.client_api_error_kind()? else { return None };
+    let wait = match &data.retry_after {
+        Some(RetryAfter::Delay(d)) => *d,
+        Some(RetryAfter::DateTime(t)) => t.duration_since(std::time::SystemTime::now()).unwrap_or_default(),
+        None => Duration::from_secs(2),
+    };
+    Some(wait.clamp(Duration::from_millis(200), Duration::from_secs(60)))
 }
 
 fn guess_mime(name: &str) -> mime::Mime {

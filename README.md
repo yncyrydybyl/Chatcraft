@@ -144,11 +144,13 @@ cargo test --workspace
 
 ## Roadmap / not yet implemented
 
+Tested against a real homeserver, [ESS Community](checks/ess/README.md): 23 of 23 smoke steps pass (login through MAS, servers, invites, messages, threads, reactions, uploads, encrypted DMs, session restore).
+
 Measured with [Craft Anything](https://github.com/storytold/craft-anything): 28 of 39 expected features are backed by evidence. See [checks/craft-anything](checks/craft-anything/README.md) for the gap list and how to re-run it.
 
 - Voice and video: voice channels appear and can be created, but calling (MatrixRTC / Element Call) is not implemented yet
 - Device verification and key backup UI (E2EE works, but cross-signing has to be done from another client for now)
-- SSO / OIDC login, sliding sync, push notifications
+- SSO / OIDC login (including MAS's next-gen auth; password login through MAS works), sliding sync, push notifications
 - Server-side search, custom emoji and stickers, link previews, GIF picker
 - Per-channel notification settings and desktop notifications, role editor, message forwarding, polls
 - Matrix backend in the browser (matrix-sdk with IndexedDB)

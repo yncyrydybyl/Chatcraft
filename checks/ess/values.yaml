@@ -1,0 +1,40 @@
+# ESS Community (matrix-stack chart 26.12.2) for testing ChatCraft locally.
+# serverName and hostnames use *.localhost; the TLS secret holds a certificate
+# for ess.localhost and *.ess.localhost (see README.md for making one).
+serverName: ess.localhost
+ingress:
+  tlsSecret: ess-certificate
+synapse:
+  ingress:
+    host: synapse.ess.localhost
+  # Test server only: the smoke test creates rooms, invites and messages in bursts.
+  additional:
+    0-test-rate-limits:
+      config: |
+        rc_message: {per_second: 50, burst_count: 200}
+        rc_room_creation: {per_second: 10, burst_count: 50}
+        rc_invites:
+          per_room: {per_second: 10, burst_count: 50}
+          per_user: {per_second: 10, burst_count: 50}
+          per_issuer: {per_second: 10, burst_count: 50}
+matrixAuthenticationService:
+  ingress:
+    host: mas.ess.localhost
+  # Test server only: every test login comes from the cluster's one IP.
+  additional:
+    0-test-rate-limits:
+      config: |
+        rate_limiting:
+          login:
+            per_ip: {burst: 100, per_second: 10}
+            per_account: {burst: 100, per_second: 10}
+# Not needed for these tests.
+elementWeb:
+  enabled: false
+elementAdmin:
+  enabled: false
+matrixRTC:
+  enabled: false
+# Only if the machine has no IPv6 (Synapse and HAProxy bind :: otherwise).
+networking:
+  ipFamily: ipv4

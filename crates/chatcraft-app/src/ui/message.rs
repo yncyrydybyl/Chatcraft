@@ -396,10 +396,9 @@ fn system_row(app: &mut ChatApp, ui: &mut Ui, msg: &Message) -> egui::Response {
             ui.add_space(18.0);
             ui.label(RichText::new("➜").color(p.teal));
             ui.add_space(14.0);
-            let starts_with_name = msg.body.split(' ').next().is_some_and(|w| w == app.store.display_name(&msg.sender) || w.starts_with('@'));
-            if !starts_with_name {
-                ui.label(RichText::new(app.store.display_name(&msg.sender)).strong().color(p.muted));
-            }
+            // System texts never name the actor ("joined", "invited Bob"), so the
+            // sender's display name always goes first.
+            ui.label(RichText::new(app.store.display_name(&msg.sender)).strong().color(p.muted));
             ui.label(RichText::new(&msg.body).color(p.muted));
             ui.label(RichText::new(format_timestamp(msg.timestamp, crate::app::now_ms())).small().color(p.faint));
         });

@@ -1,0 +1,25 @@
+ok    login (alice): @alice:ess.localhost, live sync after 501.024196ms
+ok    login (bob): @bob:ess.localhost
+ok    create server: !7DN2bWqSIcBxN0bQcqG_8FKCcypN1o_tB1q1rc3FOY8
+ok    create channel in server: !RcjgvY0tGgUtl-B9GB6VqT_WJcX3kx0f_nCR487BJys
+ok    invite reaches the other user
+ok    accept invite; channel shows under the server
+ok    message delivered to the other user: "Hello from **ChatCraft** on ESS"
+ok    reply keeps its reply_to
+ok    thread reply keeps its thread_root
+ok    reaction
+ok    remove reaction
+ok    edit: "Hello from **ChatCraft** on ESS (edited)"
+ok    typing indicator
+ok    pin
+ok    member list with roles: 2 members, alice is admin
+ok    file upload: mxc://ess.localhost/UEIYLfFAHxfTWSjbcWSHYMxw
+ok    media download: 37 bytes match
+ok    delete message
+ok    load history: 12 messages
+ok    encrypted DM: encrypted room, decrypted "Secret hello"
+ok    set display name
+ok    restore session: same account, server list back
+ok    log out
+
+23 passed, 0 failed in 12.1s

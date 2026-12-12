@@ -51,9 +51,9 @@ feature), `spec.json`, `bench-5000.json`, `tests.log` and `report.md`.
 
 ## Limits
 
-- A traced UI string shows the feature is in the build and wired to code. It doesn't show that
-  the feature works against a real homeserver. The Matrix backend still hasn't been tested
-  against one.
+- A traced UI string shows the feature is in the build and wired to code, not that it works.
+  For that, see [../ess](../ess/README.md): the Matrix backend passes a 23-step smoke test
+  against ESS Community.
 - Labels of 16 bytes or less are compiled into immediate stores and leave no searchable text,
   so those features are traced through a longer label of the same feature.
 - Three gaps had text hits that aren't the feature: matrix-sdk/ruma type names for notifications

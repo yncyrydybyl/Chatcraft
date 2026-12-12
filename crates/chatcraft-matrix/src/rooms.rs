@@ -103,6 +103,9 @@ pub async fn snapshot(client: &Client) -> Snapshot {
         let id = r.room_id().to_string();
         let mut c = Channel::new(&id, room_name(r));
         c.topic = r.topic();
+        // Unknown right after a join until the state syncs; the join commands
+        // fetch it first (see `Backend::learn_encryption`). Never fetch it here:
+        // this also runs inside the sync callback, where that would deadlock.
         c.encrypted = r.encryption_state().is_encrypted();
         c.invited = r.state() == RoomState::Invited;
         let counts = r.unread_notification_counts();

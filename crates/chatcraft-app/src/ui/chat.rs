@@ -229,7 +229,8 @@ fn place(ui: &mut Ui, left: f32, y: f32, width: f32, add: impl FnOnce(&mut Ui)) 
 
 fn is_membership(m: &Message) -> bool {
     m.kind == chatcraft_core::MessageKind::System
-        && (m.body.ends_with(" joined") || m.body.ends_with(" left") || m.body.contains(" is now known as "))
+        && matches!(m.body.as_str(), "joined" | "left" | "declined the invite" | "asked to join")
+        || m.kind == chatcraft_core::MessageKind::System && m.body.starts_with("changed their name from ")
 }
 
 fn channel_intro(app: &mut ChatApp, ui: &mut Ui, channel: &str) {

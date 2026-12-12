@@ -154,17 +154,20 @@ pub fn convert(room_id: &str, ev: &Value) -> Converted {
             let name = s(&content, &["displayname"]).unwrap_or(target);
             let prev = s(ev, &["unsigned", "prev_content", "membership"]);
             let prev_name = s(ev, &["unsigned", "prev_content", "displayname"]);
+            // Texts never name the actor: the UI puts the sender's display name in
+            // front, so a raw user id never shows and names aren't repeated.
             let text = match (s(&content, &["membership"]), prev) {
                 (Some("join"), Some("join")) => match prev_name {
-                    Some(p) if p != name => format!("{p} is now known as {name}"),
+                    Some(p) if p != name => format!("changed their name from {p}"),
                     _ => return Converted::Ignored, // avatar change etc.
                 },
-                (Some("join"), _) => format!("{name} joined"),
-                (Some("invite"), _) => format!("{} invited {name}", sender),
-                (Some("leave"), _) if target == sender => format!("{} left", prev_name.unwrap_or(name)),
-                (Some("leave"), _) => format!("{} removed {}", sender, prev_name.unwrap_or(name)),
-                (Some("ban"), _) => format!("{} banned {}", sender, prev_name.unwrap_or(name)),
-                (Some("knock"), _) => format!("{name} asked to join"),
+                (Some("join"), _) => "joined".to_owned(),
+                (Some("invite"), _) => format!("invited {name}"),
+                (Some("leave"), Some("invite")) if target == sender => "declined the invite".to_owned(),
+                (Some("leave"), _) if target == sender => "left".to_owned(),
+                (Some("leave"), _) => format!("removed {}", prev_name.unwrap_or(name)),
+                (Some("ban"), _) => format!("banned {}", prev_name.unwrap_or(name)),
+                (Some("knock"), _) => "asked to join".to_owned(),
                 _ => return Converted::Ignored,
             };
             msg.kind = MessageKind::System;
@@ -260,7 +263,7 @@ mod tests {
             "type": "m.room.member", "event_id": "$m", "sender": "@a:x", "state_key": "@a:x",
             "origin_server_ts": 1, "content": {"membership": "join", "displayname": "Alice"}
         }));
-        assert_eq!(j.body, "Alice joined");
+        assert_eq!(j.body, "joined");
         assert_eq!(j.kind, MessageKind::System);
     }
 
