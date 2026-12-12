@@ -1,0 +1,19 @@
+//! ChatCraft core: the backend-agnostic heart of the client.
+//!
+//! * [`model`] – servers, channels, messages, users.
+//! * [`protocol`] – UI ⇄ backend commands and events.
+//! * [`store`] – the UI-side state machine fed by events.
+//! * [`markdown`] – chat-flavoured Markdown to styled spans.
+//! * [`slash`] – `/commands` typed in the composer.
+//! * [`demo`] – an offline backend with a simulated community.
+
+pub mod demo;
+pub mod markdown;
+pub mod model;
+pub mod protocol;
+pub mod slash;
+pub mod store;
+
+pub use model::*;
+pub use protocol::{BackendHandle, BackendPort, Command, Emitter, Event, Outgoing, SyncStatus};
+pub use store::{HOME, MediaState, Store};

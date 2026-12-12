@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = ["crates/chatcraft-core", "crates/chatcraft-matrix", "crates/chatcraft-app"]
+default-members = ["crates/chatcraft-app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/yncyrydybyl/chatcraft"
+
+[workspace.dependencies]
+chatcraft-core = { path = "crates/chatcraft-core" }
+chatcraft-matrix = { path = "crates/chatcraft-matrix" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tracing = "0.1"
+anyhow = "1"
+futures-util = "0.3"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"

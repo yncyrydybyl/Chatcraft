@@ -1,0 +1,18 @@
+[package]
+name = "chatcraft-matrix"
+description = "Matrix backend for ChatCraft, built on matrix-rust-sdk"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+chatcraft-core.workspace = true
+matrix-sdk = { version = "0.20", default-features = false, features = ["e2e-encryption", "automatic-room-key-forwarding", "sqlite", "rustls-aws-lc-rs", "markdown", "bundled-sqlite", "sso-login"] }
+tokio.workspace = true
+tracing.workspace = true
+anyhow.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+mime = "0.3"

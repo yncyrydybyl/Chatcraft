@@ -1,0 +1,7 @@
+[package]
+name = "chatcraft"
+description = "ChatCraft: a native Rust community chat client on Matrix"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
