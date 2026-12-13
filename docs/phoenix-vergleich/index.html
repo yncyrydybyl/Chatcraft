@@ -117,7 +117,7 @@ footer{padding:28px 0 48px;font-size:14px;color:var(--mute);border-top:1px solid
       <p class="note">Kurz: Matrix verschlüsselt den Text, DAVE die Anrufe. ChatCraft hat keine Anrufe, Discord verschlüsselt den Text nicht.</p>
     </div>
   </div>
-  <p class="note" style="margin-top:20px">Hinweis zur Barrierefreiheit: <b>egui</b> kann AccessKit einbinden, in ChatCraft ist das Feature aber nicht aktiviert (eframe mit <code>default-features = false</code> ohne <code>accesskit</code>). GPUI nutzt AccessKit auf macOS, Windows und Linux; im Web läuft Bedienhilfe dort über das DOM [12]. Beide Projekte zielen also auf denselben Unterbau – ChatCraft müsste ihn nur einschalten.</p>
+  <p class="note" style="margin-top:20px">Hinweis zur Barrierefreiheit: <b>egui</b> kann AccessKit einbinden. In ChatCraft ist das Feature inzwischen aktiviert (eframe mit <code>accesskit</code>), und die Knöpfe tragen Bedienhilfe-Labels; breit mit echten Screenreadern getestet ist es noch nicht. GPUI nutzt AccessKit auf macOS, Windows und Linux; im Web läuft Bedienhilfe dort über das DOM [12]. Beide Projekte zielen auf denselben Unterbau.</p>
 </div></section>
 
 <section id="funktionen"><div class="w">
@@ -145,10 +145,11 @@ footer{padding:28px 0 48px;font-size:14px;color:var(--mute);border-top:1px solid
 
 <section id="fehler"><div class="w">
   <h2>Beim Vergleich gefunden und behoben</h2>
-  <p class="lead">Die Screenshot-Läufe haben zwei Fehler in ChatCraft aufgedeckt. Beide sind behoben, getestet und auf dem Branch.</p>
+  <p class="lead">Die Screenshot-Läufe haben drei Fehler in ChatCraft aufgedeckt. Alle sind behoben, getestet und auf dem Branch.</p>
   <ul>
     <li><b>Shift+Enter schickte manchmal ab.</b> egui ignoriert Shift beim Abgleich einer Taste ohne Modifier. Ein mehrzeiliger Code-Block landete dadurch als drei Nachrichten. ChatCraft prüft Enter jetzt ausdrücklich ohne Shift.</li>
     <li><b>Checkbox und Zoom-Regler waren in Dialogen unsichtbar.</b> Ihre Füllfarbe war gleich der Dialogfarbe.</li>
+    <li><b>Das „⋯“-Überlaufmenü einer Nachricht schloss sich zu früh.</b> Die Aktionsleiste wurde nur gezeichnet, solange der Mauszeiger über der Zeile war – beim Herunterfahren zum Menü verschwand sie, und Weiterleiten, Anpinnen oder Löschen waren kaum klickbar. Das Menü bleibt jetzt offen, solange es geöffnet ist.</li>
   </ul>
 </div></section>
 
@@ -195,7 +196,7 @@ const groups=[
   ['markdown-reply','Markdown, Code-Blöcke, Spoiler','y','y','Fett, kursiv, durchgestrichen, Inline-Code, Spoiler, Code-Block mit Kopieren-Knopf.'],
   ['reply-composer','Antworten','y','y','Antwort-Leiste über dem Eingabefeld; Zitat-Zeile über der Antwort.'],
   ['thread-panel','Threads','y','y','Seitenpanel mit eigenem Eingabefeld; m.thread aus Matrix.'],
-  ['emoji-picker','Reaktionen und Emoji-Picker','p','y','Unicode-Emoji mit Suche und Zuletzt-benutzt. Eigene Server-Emoji, GIFs und Sticker fehlen.'],
+  ['emoji-picker','Reaktionen und Emoji-Picker','p','y','Unicode-Emoji mit Suche und Zuletzt-benutzt. Sticker gibt es separat; eigene Server-Emoji und GIFs fehlen.'],
   ['hover-actions','Aktionsleiste beim Überfahren','y','y','Reagieren, Antworten, Thread, Mehr.'],
   ['edit-last','Bearbeiten und Löschen','y','y','Pfeil hoch im leeren Feld bearbeitet die letzte eigene Nachricht.'],
   ['pins','Angepinnte Nachrichten','y','y','Eigenes Panel je Kanal.'],
@@ -208,7 +209,7 @@ const groups=[
   ['quick-switcher','Schnellwechsler (Strg+K)','y','y','Springt zu Kanal, DM oder Server.'],
   ['account-switcher','Kontowechsel','y','y','Mehrere Matrix-Konten. Bei Phoenix eine der genannten Neuerungen, jetzt auch auf dem Desktop [1].'],
   ['status','Online-Status','y','y','Online, Abwesend, Nicht stören, Unsichtbar.'],
-  ['member-profile','Profil und Moderation','p','y','Nachricht, Erwähnen, ID kopieren, Kicken, Bannen. Ein Rollen- und Rechte-Editor fehlt.'],
+  ['member-profile','Profil und Moderation','y','y','Nachricht, Erwähnen, ID kopieren, Kicken, Bannen – und ein Rollen-Editor (Mitglied, Moderator, Admin).'],
   ['server-menu','Server-Menü','y','y','Kanal anlegen, Sprachkanal anlegen, Leute einladen, Server verlassen.']]],
  ['Einstellungen',[
   ['settings-account','Konto','y','y','Anzeigename, Statusnachricht, Homeserver, Geräte-ID, Abmelden.'],
@@ -216,24 +217,29 @@ const groups=[
   ['theme-paper','Helles Theme „Paper“','y','y','Hell und dunkel, wie bei Discord.'],
   ['theme-midnight','Dunkles Theme „Midnight“','y','y','Sehr dunkles Theme.'],
   ['help-shortcuts','Tastenkürzel und Befehle','y','y','Übersicht über Kürzel, Slash-Befehle und Formatierung.'],
-  ['settings-performance','Leistungsanzeige','y','u','Speicher, Startzeit, UI-Zeit pro Bild. Für Phoenix ist keine solche Anzeige dokumentiert.']]]
+  ['settings-performance','Leistungsanzeige','y','u','Speicher, Startzeit, UI-Zeit pro Bild. Für Phoenix ist keine solche Anzeige dokumentiert.']]],
+ ['Jetzt ergänzt (vorher Lücken)',[
+  ['role-editor','Rollen-Editor','y','y','Mitglied, Moderator, Admin direkt im Profil. Setzt Matrix-Power-Levels (0/50/100); echt in beiden Backends.'],
+  ['poll-create','Umfrage erstellen','y','y','Über das Plus-Menü neben dem Eingabefeld. Bis zu sechs Optionen.'],
+  ['poll-vote','Umfrage: abstimmen und beenden','y','y','Balken mit Stimmenzahl, Besitzer kann beenden. Auf Matrix föderiert die Umfrage als Textnachricht.'],
+  ['forward','Weiterleiten','y','y','Nachricht per „↪ Weiterleiten…“ in einen anderen Kanal re-posten, mit Kanalsuche.'],
+  ['sticker-picker','Sticker','p','y','Große Emoji-Sticker aus einer Palette. Eigene Sticker-Packs und GIFs fehlen.'],
+  ['settings-notifications','Benachrichtigungen und Stummschalten','y','y','„Nicht stören“ blendet alle Badges aus; Kanäle lassen sich einzeln stummschalten.'],
+  ['muted-channels','Stummgeschalteter Kanal','y','y','Ein stummer Kanal wird abgeblendet und mit 🔇 markiert; keine Ungelesen-Badges.'],
+  ['link-preview','Link-Vorschau','y','y','Vorschaukarte für bekannte Seiten (Matrix, GitHub, YouTube, crates.io …), lokal erzeugt, ohne Netzabruf.'],
+  ['settings-security','Geräte und Schlüssel-Backup','y','','Einstellungen → Sicherheit: Geräteliste mit Verifizieren, Wiederherstellungsschlüssel einrichten oder eingeben. Discord verschlüsselt Text gar nicht.']]]
 ];
 const gaps=[
  ['Sprachkanäle','n','y','Kanal wird gelistet; ein Klick zeigt „calling is not implemented yet“.','voice-channel'],
  ['Video und Bildschirm teilen (Go Live)','n','u','Discord hat es; wie es sich in der Early Access verhält, ist nicht belegt [5].'],
  ['Spiele-Overlay','n','u','Keine Quelle zum Overlay in Phoenix [5].'],
  ['Activities und eingebettete Webinhalte','n','y','Phoenix nutzt dafür die Webview des Betriebssystems [3].'],
- ['Benachrichtigungen einstellen, Stummschalten','n','y',''],
- ['Rollen- und Rechte-Editor','n','y','ChatCraft zeigt Rollen (Admin, Moderator) nur an.'],
- ['Weiterleiten, Umfragen','n','y',''],
- ['GIFs, Sticker, eigene Emoji','n','y',''],
- ['Link-Vorschau','n','y',''],
+ ['GIFs und eigene Server-Emoji','n','y','Sticker (große Emoji) sind da; GIF-Suche und eigene Server-Emoji fehlen.'],
  ['Bot-Apps','n','y','Matrix-Bots funktionieren als normale Mitglieder, ohne eigene Befehle im Client.'],
- ['Mobile Apps','n','y','Phoenix gibt es für iOS und Android [1]; auf einem Xiaomi&nbsp;17 rund 20 bis 28&nbsp;% weniger Speicher [2][6].'],
+ ['Mobile Apps','p','y','Es gibt jetzt eine Android-APK – aber nur mit Demo-Backend (kein echtes Matrix), wie der Web-Build. Keine iOS-App. Phoenix gibt es für iOS und Android [1]; auf einem Xiaomi&nbsp;17 rund 20 bis 28&nbsp;% weniger Speicher [2][6].'],
  ['Browser','p','n','ChatCraft hat einen WASM-Build, aber nur mit Demo-Backend. Phoenix gibt es in der Early Access nicht im Browser [1].'],
- ['Screenreader','n','p','In ChatCraft ist AccessKit nicht eingeschaltet. Phoenix nutzt AccessKit; Zeds Bedienhilfen gelten als experimentell [2].'],
- ['Fehlerbericht mit Logs','n','y','In Phoenix über „?“ → Send Feedback; Logs hängen standardmäßig an [1][2].'],
- ['Geräte verifizieren, Schlüssel-Backup','n','—','Nötig für Matrix-Verschlüsselung; ohne sie kann ein neues Gerät alten Verlauf nicht lesen. Discord verschlüsselt Text nicht.']
+ ['Screenreader','p','p','AccessKit ist jetzt eingeschaltet, mit Bedienhilfe-Labels an den Knöpfen; breit getestet ist es noch nicht. Zeds Bedienhilfen gelten ebenfalls als experimentell [2].'],
+ ['Geräte verifizieren, Schlüssel-Backup','y','—','Einstellungen → Sicherheit: Geräteliste mit Verifizieren, Wiederherstellungsschlüssel einrichten oder eingeben. Discord verschlüsselt Text nicht.']
 ];
 const only=[
  ['Offenes Protokoll (Matrix)','vorhanden','fehlt'],
@@ -245,7 +251,7 @@ const only=[
 ];
 const ess=[
  ['ess-05-sent','Mit ESS Community verbunden','Zwei echte Konten auf eigenem Synapse; 23 von 23 Prüfschritten bestanden.'],
- ['ess-03-restored','Verschlüsselte DM','Schloss im Kopf, Systemzeilen. Nach einer Neuanmeldung bleibt alter Verlauf unlesbar, weil Geräteverifizierung fehlt.']
+ ['ess-03-restored','Verschlüsselte DM','Schloss im Kopf, Systemzeilen. Geräteverifizierung und Schlüssel-Backup gibt es jetzt unter Einstellungen → Sicherheit.']
 ];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const chip=(who,s)=>`<span class="chip ${s}">${who}: ${L[s]}</span>`;
@@ -259,7 +265,7 @@ const stackRows=[
  ['Grafik-Backend','glow / OpenGL über eframe','Eigene Shader pro Primitiv, GPU-first [9]'],
  ['Reifegrad','egui 0.38, stabil nutzbar','GPUI vor 1.0, Breaking Changes zwischen Versionen [10]'],
  ['Lizenz','quelloffen (ganze App)','GPUI Apache 2.0; Discord-Client selbst nicht offen [10]'],
- ['Barrierefreiheit','AccessKit vorhanden, aber nicht aktiviert','AccessKit auf Desktop, DOM im Web; gilt als experimentell [2][12]'],
+ ['Barrierefreiheit','AccessKit jetzt aktiviert, mit Labels an Knöpfen','AccessKit auf Desktop, DOM im Web; gilt als experimentell [2][12]'],
  ['Web','eigener WASM-Build (nur Demo)','HTML + WASM statt GPUI; Early Access nicht im Browser [1][3]'],
  ['Verschlüsselung','Olm/Megolm über vodozemac – für Text','DAVE: MLS + WebRTC-Transforms – für Anrufe [11]'],
  ['Verschlüsselung geprüft','Matrix/vodozemac, offen','DAVE von Trail of Bits auditiert, Whitepaper offen [11]']
