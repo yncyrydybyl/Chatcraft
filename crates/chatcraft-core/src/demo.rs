@@ -380,7 +380,7 @@ impl DemoBackend {
 
     fn device_list(&self) -> Vec<DeviceInfo> {
         vec![
-            DeviceInfo { device_id: "DEMODEVICE".into(), display_name: Some("ChatCraft (this device)".into()), verified: self.recovery_verified, is_current: true, last_seen: Some(self.now()) },
+            DeviceInfo { device_id: "DEMODEVICE".into(), display_name: Some("ChatCraft Desktop".into()), verified: self.recovery_verified, is_current: true, last_seen: Some(self.now()) },
             DeviceInfo { device_id: "PHONE42".into(), display_name: Some("ChatCraft Android".into()), verified: self.recovery_verified, is_current: false, last_seen: Some(self.now().saturating_sub(3_600_000)) },
             DeviceInfo { device_id: "WEBAABB".into(), display_name: Some("Firefox on Linux".into()), verified: false, is_current: false, last_seen: Some(self.now().saturating_sub(86_400_000)) },
         ]

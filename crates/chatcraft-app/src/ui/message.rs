@@ -94,8 +94,11 @@ pub fn show(app: &mut ChatApp, ui: &mut Ui, channel: &str, msg: &Message, prev: 
     if cont && hovered && !compact {
         widgets::text_at(ui, egui::pos2(rect.left() + 22.0, rect.top() + 11.0), Align2::LEFT_CENTER, time_of_day(msg.timestamp), 10.5, p.faint, false);
     }
-    if hovered && msg.send_state == SendState::Sent {
-        action_bar(app, ui, channel, msg, rect, opts.in_thread);
+    // Keep the action bar (and its overflow menu) alive while the menu is open,
+    // even after the pointer leaves the row to reach the menu items.
+    let menu_id = ui.make_persistent_id(("moremenu", &msg.id));
+    if (hovered || egui::Popup::is_id_open(ui.ctx(), menu_id)) && msg.send_state == SendState::Sent {
+        action_bar(app, ui, channel, msg, rect, opts.in_thread, menu_id);
     }
     let resp = ui.interact(rect, ui.scope_id().with(("row", &msg.id)), Sense::hover());
     if opts.highlight {
@@ -419,7 +422,7 @@ fn reply_preview(app: &mut ChatApp, ui: &mut Ui, channel: &str, reply: &str, ind
     });
 }
 
-fn action_bar(app: &mut ChatApp, ui: &mut Ui, channel: &str, msg: &Message, rect: egui::Rect, in_thread: bool) {
+fn action_bar(app: &mut ChatApp, ui: &mut Ui, channel: &str, msg: &Message, rect: egui::Rect, in_thread: bool, menu_id: egui::Id) {
     let p = app.palette;
     let me = app.store.me_id().to_owned();
     let mine = msg.sender == me;
@@ -460,7 +463,7 @@ fn action_bar(app: &mut ChatApp, ui: &mut Ui, channel: &str, msg: &Message, rect
                     }
                 }
                 let more = widgets::icon_button(ui, &p, "…", "More", false);
-                egui::Popup::menu(&more).show(|ui| {
+                egui::Popup::menu(&more).id(menu_id).show(|ui| {
                     ui.set_min_width(180.0);
                     if mine && msg.attachment.is_none() && ui.button("✏  Edit").clicked() {
                         app.editing = Some((msg.id.clone(), msg.body.clone()));
