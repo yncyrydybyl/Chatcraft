@@ -118,10 +118,8 @@ pub fn is_jumbo(body: &str) -> bool {
         }
         count += 1;
         // Variation selectors / ZWJ don't add to the visible count.
-        if !matches!(ch, '\u{200d}' | '\u{fe0f}' | '\u{fe0e}') {
-            if count > 8 {
-                return false;
-            }
+        if !matches!(ch, '\u{200d}' | '\u{fe0f}' | '\u{fe0e}') && count > 8 {
+            return false;
         }
     }
     t.chars().filter(|c| !c.is_whitespace() && !matches!(c, '\u{200d}' | '\u{fe0f}' | '\u{fe0e}')).count() <= 3

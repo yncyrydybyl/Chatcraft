@@ -7,7 +7,7 @@ use chatcraft_core::{Channel, emoji, slash};
 use crate::app::{ChatApp, Dialog, EmojiTarget};
 use crate::ui::widgets;
 
-fn sticker_picker(app: &mut ChatApp, ui: &mut Ui, resp: &egui::Response, channel: &str) {
+fn sticker_picker(app: &mut ChatApp, resp: &egui::Response, channel: &str) {
     egui::Popup::menu(resp).show(|ui| {
         ui.set_max_width(300.0);
         ui.label(RichText::new("Send a sticker").small().color(app.palette.faint));
@@ -109,7 +109,7 @@ pub fn main(app: &mut ChatApp, ui: &mut Ui, channel: &Channel) {
                 app.focus_composer = false;
             }
             let sticker = widgets::icon_button(ui, &p, "🎴", "Stickers", app.sticker_picker);
-            sticker_picker(app, ui, &sticker, &id);
+            sticker_picker(app, &sticker, &id);
             if widgets::icon_button(ui, &p, "☺", "Emoji", app.emoji == Some(EmojiTarget::Composer)).clicked() {
                 app.emoji = Some(EmojiTarget::Composer);
             }

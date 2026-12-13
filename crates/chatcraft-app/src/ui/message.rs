@@ -394,7 +394,7 @@ fn reply_preview(app: &mut ChatApp, ui: &mut Ui, channel: &str, reply: &str, ind
     let p = app.palette;
     let target = app.store.timeline(channel).and_then(|t| t.find(reply)).cloned();
     ui.horizontal(|ui| {
-        ui.add_space(indent.max(4.0) - 4.0 + if indent > 0.0 { 0.0 } else { 0.0 });
+        ui.add_space(indent.max(4.0) - 4.0);
         ui.label(RichText::new("↱").color(p.faint));
         match target {
             Some(t) => {
