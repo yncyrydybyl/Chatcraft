@@ -7,6 +7,24 @@ use chatcraft_core::{Channel, emoji, slash};
 use crate::app::{ChatApp, Dialog, EmojiTarget};
 use crate::ui::widgets;
 
+fn sticker_picker(app: &mut ChatApp, ui: &mut Ui, resp: &egui::Response, channel: &str) {
+    egui::Popup::menu(resp).show(|ui| {
+        ui.set_max_width(300.0);
+        ui.label(RichText::new("Send a sticker").small().color(app.palette.faint));
+        egui::Grid::new("sticker-grid").num_columns(8).spacing([2.0, 2.0]).show(ui, |ui| {
+            for (i, s) in crate::app::STICKERS.iter().enumerate() {
+                if ui.add(egui::Button::new(RichText::new(*s).size(28.0)).frame(false)).clicked() {
+                    app.submit(channel, (*s).to_string(), None);
+                    app.scroll_to_bottom = true;
+                }
+                if (i + 1) % 8 == 0 {
+                    ui.end_row();
+                }
+            }
+        });
+    });
+}
+
 pub fn main(app: &mut ChatApp, ui: &mut Ui, channel: &Channel) {
     let p = app.palette;
     let id = channel.id.clone();
@@ -47,9 +65,16 @@ pub fn main(app: &mut ChatApp, ui: &mut Ui, channel: &Channel) {
     let mut typed = false;
     let out = Frame::new().fill(p.elevated).corner_radius(10).inner_margin(Margin::symmetric(8, 6)).show(ui, |ui| {
         ui.horizontal(|ui| {
-            if widgets::icon_button(ui, &p, "➕", "Upload a file (or drag & drop)", false).clicked() {
-                app.dialog = Some(Dialog::Upload { channel: id.clone(), path: String::new() });
-            }
+            let plus = widgets::icon_button(ui, &p, "➕", "Upload, poll…", false);
+            egui::Popup::menu(&plus).show(|ui| {
+                ui.set_min_width(170.0);
+                if ui.button("📎  Upload a file").clicked() {
+                    app.dialog = Some(Dialog::Upload { channel: id.clone(), path: String::new() });
+                }
+                if ui.button("📊  Create a poll").clicked() {
+                    app.dialog = Some(Dialog::Poll { channel: id.clone(), thread_root: None, question: String::new(), options: vec![String::new(), String::new()] });
+                }
+            });
             let hint = if channel.is_dm() { format!("Message @{}", channel.name) } else { format!("Message #{}", channel.name) };
             let width = ui.available_width() - 40.0;
             // Enter sends, Shift+Enter inserts a newline.
@@ -83,6 +108,8 @@ pub fn main(app: &mut ChatApp, ui: &mut Ui, channel: &Channel) {
                 edit.state.store(ui.ctx(), edit.response.id);
                 app.focus_composer = false;
             }
+            let sticker = widgets::icon_button(ui, &p, "🎴", "Stickers", app.sticker_picker);
+            sticker_picker(app, ui, &sticker, &id);
             if widgets::icon_button(ui, &p, "☺", "Emoji", app.emoji == Some(EmojiTarget::Composer)).clicked() {
                 app.emoji = Some(EmojiTarget::Composer);
             }

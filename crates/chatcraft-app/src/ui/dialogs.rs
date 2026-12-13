@@ -308,6 +308,19 @@ fn body(app: &mut ChatApp, ui: &mut Ui, dialog: Dialog) -> Outcome {
                     ui.ctx().copy_text(user.clone());
                 }
             });
+            if !me && my_role == Some(Role::Admin)
+                && let Some(c) = &channel {
+                    let target_role = app.store.members.get(c).and_then(|m| m.iter().find(|m| m.user_id == user)).map(|m| m.role).unwrap_or(Role::Member);
+                    ui.add_space(8.0);
+                    field(ui, app, "ROLE");
+                    ui.horizontal(|ui| {
+                        for (role, level, label) in [(Role::Member, 0i64, "Member"), (Role::Moderator, 50, "Moderator"), (Role::Admin, 100, "Admin")] {
+                            if ui.selectable_label(target_role == role, label).clicked() && target_role != role {
+                                app.send(Command::SetPowerLevel { channel: c.clone(), user: user.clone(), level });
+                            }
+                        }
+                    });
+                }
             if !me && my_role.is_some_and(|r| r != Role::Member)
                 && let Some(c) = &channel {
                     ui.add_space(6.0);
@@ -362,6 +375,114 @@ fn body(app: &mut ChatApp, ui: &mut Ui, dialog: Dialog) -> Outcome {
             }
             Outcome::Keep(Dialog::Help)
         }
+        Dialog::Forward { message, mut query } => {
+            title(ui, app, "Forward message", "Pick a channel to re-post this into.");
+            let preview: String = {
+                let b = if message.body.is_empty() {
+                    message.attachment.as_ref().map(|a| format!("[{}]", a.name())).unwrap_or_else(|| "(poll)".into())
+                } else {
+                    message.body.clone()
+                };
+                b.chars().take(120).collect()
+            };
+            ui.label(RichText::new(preview).italics().color(p.muted));
+            ui.add_space(8.0);
+            let r = ui.add(TextEdit::singleline(&mut query).hint_text("Search channels…").desired_width(f32::INFINITY));
+            r.request_focus();
+            let hits: Vec<(String, String, String)> = app
+                .store
+                .quick_switch(&query)
+                .into_iter()
+                .filter(|c| !c.invited && c.kind != ChannelKind::Voice)
+                .take(8)
+                .map(|c| {
+                    let server = c.server.as_ref().and_then(|s| app.store.servers.get(s)).map(|s| s.name.clone()).unwrap_or_else(|| "Home".into());
+                    (c.id.clone(), format!("{} {}", c.kind.glyph(), c.name), server)
+                })
+                .collect();
+            let mut go = None;
+            egui::ScrollArea::vertical().max_height(240.0).show(ui, |ui| {
+                for (id, label, server) in &hits {
+                    ui.horizontal(|ui| {
+                        if ui.selectable_label(false, RichText::new(label).strong()).clicked() {
+                            go = Some(id.clone());
+                        }
+                        ui.label(RichText::new(server).small().color(p.faint));
+                    });
+                }
+            });
+            if ui.input(|i| i.key_pressed(Key::Escape)) {
+                return Outcome::Close;
+            }
+            if let Some(id) = go {
+                app.forward(&id, (*message).clone());
+                return Outcome::Close;
+            }
+            Outcome::Keep(Dialog::Forward { message, query })
+        }
+        Dialog::Poll { channel, thread_root, mut question, mut options } => {
+            title(ui, app, "Create a poll", "Up to six options. People pick one.");
+            field(ui, app, "QUESTION");
+            ui.add(TextEdit::singleline(&mut question).hint_text("What should we do?").desired_width(f32::INFINITY)).request_focus();
+            ui.add_space(6.0);
+            field(ui, app, "OPTIONS");
+            let mut remove = None;
+            for i in 0..options.len() {
+                ui.horizontal(|ui| {
+                    ui.add(TextEdit::singleline(&mut options[i]).hint_text(format!("Option {}", i + 1)).desired_width(ui.available_width() - 34.0));
+                    if options.len() > 2 && ui.add(egui::Button::new("×").frame(false)).clicked() {
+                        remove = Some(i);
+                    }
+                });
+            }
+            if let Some(i) = remove {
+                options.remove(i);
+            }
+            if options.len() < 6 && ui.add(egui::Button::new("+ Add option").frame(false)).clicked() {
+                options.push(String::new());
+            }
+            let filled: Vec<String> = options.iter().map(|o| o.trim().to_owned()).filter(|o| !o.is_empty()).collect();
+            let valid = !question.trim().is_empty() && filled.len() >= 2;
+            let (ok, cancel) = buttons(ui, app, "Create poll", valid);
+            if ok {
+                app.send(Command::CreatePoll { channel, question: question.trim().to_owned(), options: filled, thread_root });
+                app.scroll_to_bottom = true;
+                return Outcome::Close;
+            }
+            if cancel {
+                return Outcome::Close;
+            }
+            Outcome::Keep(Dialog::Poll { channel, thread_root, question, options })
+        }
+        Dialog::Feedback { mut text } => {
+            title(ui, app, "Send feedback", "Your recent logs are attached automatically, like a bug report.");
+            ui.add(TextEdit::multiline(&mut text).hint_text("What happened? What did you expect?").desired_rows(4).desired_width(f32::INFINITY)).request_focus();
+            ui.add_space(6.0);
+            ui.collapsing("What gets attached", |ui| {
+                ui.label(RichText::new(app.feedback_report(if text.trim().is_empty() { "(your message)" } else { text.trim() })).monospace().small().color(p.muted));
+            });
+            let (ok, cancel) = buttons(ui, app, "Save report", !text.trim().is_empty());
+            if ok {
+                #[cfg(not(target_arch = "wasm32"))]
+                match app.write_feedback(text.trim()) {
+                    Ok(path) => {
+                        ui.ctx().copy_text(path.display().to_string());
+                        app.toast(false, format!("Saved feedback to {} (path copied)", path.display()));
+                    }
+                    Err(e) => app.toast(true, format!("Could not save feedback: {e}")),
+                }
+                #[cfg(target_arch = "wasm32")]
+                {
+                    ui.ctx().copy_text(app.feedback_report(text.trim()));
+                    app.toast(false, "Feedback report copied to clipboard");
+                }
+                return Outcome::Close;
+            }
+            if cancel {
+                return Outcome::Close;
+            }
+            Outcome::Keep(Dialog::Feedback { text })
+        }
         Dialog::Settings { mut tab, mut display_name, mut status } => {
             let mut close = false;
             ui.horizontal(|ui| {
@@ -372,7 +493,7 @@ fn body(app: &mut ChatApp, ui: &mut Ui, dialog: Dialog) -> Outcome {
             });
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                for (t, l) in [(SettingsTab::Account, "My account"), (SettingsTab::Appearance, "Appearance"), (SettingsTab::Chat, "Chat"), (SettingsTab::Performance, "Performance"), (SettingsTab::About, "About")] {
+                for (t, l) in [(SettingsTab::Account, "My account"), (SettingsTab::Appearance, "Appearance"), (SettingsTab::Chat, "Chat"), (SettingsTab::Notifications, "Notifications"), (SettingsTab::Security, "Security"), (SettingsTab::Performance, "Performance"), (SettingsTab::About, "About")] {
                     ui.selectable_value(&mut tab, t, l);
                 }
             });
@@ -402,6 +523,8 @@ fn body(app: &mut ChatApp, ui: &mut Ui, dialog: Dialog) -> Outcome {
                         app.prefs.recent_emoji.clear();
                     }
                 }
+                SettingsTab::Notifications => notifications_tab(app, ui),
+                SettingsTab::Security => security_tab(app, ui),
                 SettingsTab::Performance => performance_tab(app, ui),
                 SettingsTab::About => {
                     ui.label(RichText::new(format!("ChatCraft {}", env!("CARGO_PKG_VERSION"))).strong().color(p.strong));
@@ -414,6 +537,11 @@ fn body(app: &mut ChatApp, ui: &mut Ui, dialog: Dialog) -> Outcome {
                         BackendKind::None => "None",
                     };
                     ui.label(RichText::new(format!("Backend: {backend}")).color(p.muted));
+                    ui.add_space(10.0);
+                    if ui.button("🛟  Send feedback / export logs").clicked() {
+                        app.pending_dialog = Some(Dialog::Feedback { text: String::new() });
+                        close = true;
+                    }
                 }
             }
             if close {
@@ -464,6 +592,116 @@ fn account_tab(app: &mut ChatApp, ui: &mut Ui, display_name: &mut String, status
         *close = true;
         // Re-open as a confirmation on the next frame.
         app.pending_dialog = Some(Dialog::ConfirmLogout);
+    }
+}
+
+fn notifications_tab(app: &mut ChatApp, ui: &mut Ui) {
+    let p = app.palette;
+    ui.checkbox(&mut app.prefs.mute_all, "Do not disturb — hide every notification badge");
+    ui.label(RichText::new("Unread counts still update; only the red badges are hidden.").small().color(p.faint));
+    ui.add_space(12.0);
+    field(ui, app, "MUTED CHANNELS");
+    let muted: Vec<(String, String)> = {
+        let mut v: Vec<(String, String)> = app.store.channels.values().filter(|c| c.muted).map(|c| (c.id.clone(), c.name.clone())).collect();
+        v.sort_by(|a, b| a.1.cmp(&b.1));
+        v
+    };
+    if muted.is_empty() {
+        ui.label(RichText::new("No muted channels. Right-click a channel to mute it.").color(p.muted));
+    } else {
+        for (id, name) in muted {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(format!("# {name}")).color(p.text));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("Unmute").clicked() {
+                        app.toggle_mute(&id);
+                    }
+                });
+            });
+        }
+    }
+}
+
+fn security_tab(app: &mut ChatApp, ui: &mut Ui) {
+    let p = app.palette;
+    if !app.security_loaded {
+        app.security_loaded = true;
+        app.send(Command::ListDevices);
+    }
+    let (enabled, verified) = app.store.recovery.unwrap_or((false, false));
+    field(ui, app, "KEY BACKUP & VERIFICATION");
+    let (dot, label, color) = if verified {
+        ("●", "This session is verified. Encrypted history is recoverable.", p.online)
+    } else if enabled {
+        ("●", "Key backup exists. Verify this session to read old messages.", p.idle)
+    } else {
+        ("●", "No key backup yet. Set one up so you never lose encrypted history.", p.danger)
+    };
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(dot).color(color));
+        ui.label(RichText::new(label).color(p.text));
+    });
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        if !enabled && ui.add(egui::Button::new(RichText::new("Set up recovery").strong().color(p.accent_text)).fill(p.accent)).clicked() {
+            app.send(Command::SetupRecovery);
+        }
+        if ui.button(if enabled { "Enter recovery key" } else { "I have a recovery key" }).clicked() {
+            app.pending_recovery = Some(String::new());
+        }
+    });
+    // A freshly minted recovery key, shown once.
+    if let Some(key) = app.store.recovery_key.clone() {
+        ui.add_space(8.0);
+        egui::Frame::new().fill(p.elevated).corner_radius(8).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
+            ui.label(RichText::new("Your recovery key — write it down now, it won't be shown again:").small().color(p.idle));
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(&key).monospace().color(p.strong));
+                if ui.small_button("Copy").clicked() {
+                    ui.ctx().copy_text(key.clone());
+                }
+            });
+            if ui.small_button("I saved it").clicked() {
+                app.store.recovery_key = None;
+            }
+        });
+    }
+    // Inline recovery-key entry.
+    if let Some(mut entry) = app.pending_recovery.take() {
+        ui.add_space(8.0);
+        let r = ui.add(TextEdit::singleline(&mut entry).hint_text("abcd efgh … (48 chars)").desired_width(f32::INFINITY));
+        r.request_focus();
+        ui.horizontal(|ui| {
+            if ui.button("Verify").clicked() && entry.trim().len() >= 12 {
+                app.send(Command::RecoverWithKey { key: entry.trim().to_owned() });
+            } else {
+                app.pending_recovery = Some(entry);
+            }
+        });
+    }
+
+    ui.add_space(14.0);
+    field(ui, app, "YOUR SESSIONS");
+    let devices = app.store.devices.clone();
+    if devices.is_empty() {
+        ui.label(RichText::new("Loading sessions…").color(p.muted));
+    }
+    for d in devices {
+        ui.horizontal(|ui| {
+            let (mark, mc) = if d.verified { ("✔", p.online) } else { ("•", p.muted) };
+            ui.label(RichText::new(mark).color(mc));
+            ui.vertical(|ui| {
+                let name = d.display_name.clone().unwrap_or_else(|| d.device_id.clone());
+                let suffix = if d.is_current { "  (this device)" } else { "" };
+                ui.label(RichText::new(format!("{name}{suffix}")).strong().color(p.strong));
+                ui.label(RichText::new(&d.device_id).monospace().small().color(p.faint));
+            });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if !d.verified && !d.is_current && ui.small_button("Verify").clicked() {
+                    app.send(Command::VerifyDevice { device: d.device_id.clone() });
+                }
+            });
+        });
     }
 }
 

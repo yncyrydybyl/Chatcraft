@@ -147,15 +147,23 @@ fn body(app: &mut ChatApp, ui: &mut Ui, channel: &str, msg: &Message) {
     }
     let editing = app.editing.as_ref().is_some_and(|(id, _)| id == &msg.id);
     let muted = msg.send_state == SendState::Sending || msg.kind == MessageKind::Notice;
-    let text = if msg.kind == MessageKind::Emote {
-        format!("*{}* {}", app.store.display_name(&msg.sender), msg.body)
+    if msg.poll.is_some() {
+        poll_widget(app, ui, channel, msg);
+    } else if crate::app::is_jumbo(&msg.body) && msg.reply_to.is_none() {
+        // Jumbo "sticker" rendering for messages that are only emoji.
+        ui.label(RichText::new(msg.body.trim()).size(44.0));
     } else {
-        msg.body.clone()
-    };
-    if !text.is_empty() {
-        ui.scope(|ui| {
-            markdown::render(app, ui, &text, &markdown::Ctx { id: &msg.id, muted: muted || editing, italic: msg.kind == MessageKind::Emote });
-        });
+        let text = if msg.kind == MessageKind::Emote {
+            format!("*{}* {}", app.store.display_name(&msg.sender), msg.body)
+        } else {
+            msg.body.clone()
+        };
+        if !text.is_empty() {
+            ui.scope(|ui| {
+                markdown::render(app, ui, &text, &markdown::Ctx { id: &msg.id, muted: muted || editing, italic: msg.kind == MessageKind::Emote });
+            });
+            link_preview(app, ui, &msg.body);
+        }
     }
     if msg.edited {
         ui.label(RichText::new("(edited)").size(10.5).color(p.faint));
@@ -181,6 +189,105 @@ fn body(app: &mut ChatApp, ui: &mut Ui, channel: &str, msg: &Message) {
                 }
         });
     }
+}
+
+fn poll_widget(app: &mut ChatApp, ui: &mut Ui, channel: &str, msg: &Message) {
+    let p = app.palette;
+    let Some(poll) = &msg.poll else { return };
+    let me = app.store.me_id().to_owned();
+    let is_mod = app.store.members.get(channel).and_then(|m| m.iter().find(|m| m.user_id == me)).is_some_and(|m| m.role != Role::Member);
+    let total = poll.total().max(1);
+    let my_vote = poll.votes.iter().position(|v| v.iter().any(|u| u == &me));
+    let mut clicked = None;
+    Frame::new().fill(p.elevated).corner_radius(10).inner_margin(Margin::same(12)).show(ui, |ui| {
+        ui.set_max_width(440.0);
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("📊").size(16.0));
+            ui.label(RichText::new(&poll.question).strong().color(p.strong));
+        });
+        if poll.closed {
+            ui.label(RichText::new("Final results").small().color(p.faint));
+        }
+        ui.add_space(6.0);
+        for (i, opt) in poll.options.iter().enumerate() {
+            let count = poll.votes[i].len();
+            let frac = count as f32 / total as f32;
+            let mine = my_vote == Some(i);
+            let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
+            if r.clicked() && !poll.closed {
+                clicked = Some(i);
+            }
+            let painter = ui.painter_at(rect);
+            painter.rect_filled(rect, CornerRadius::same(6), p.selected.gamma_multiply(0.4));
+            let mut fill = rect;
+            fill.set_width(rect.width() * frac);
+            painter.rect_filled(fill, CornerRadius::same(6), if mine { p.accent.gamma_multiply(0.7) } else { p.accent.gamma_multiply(0.3) });
+            if r.hovered() && !poll.closed {
+                painter.rect_stroke(rect, CornerRadius::same(6), egui::Stroke::new(1.0, p.accent), egui::StrokeKind::Inside);
+            }
+            let label = if mine { format!("✓ {opt}") } else { opt.clone() };
+            painter.text(rect.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, label, egui::FontId::proportional(14.0), p.text);
+            painter.text(rect.right_center() - vec2(10.0, 0.0), Align2::RIGHT_CENTER, format!("{count}"), egui::FontId::proportional(13.0), p.muted);
+        }
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(format!("{} vote{}", poll.total(), if poll.total() == 1 { "" } else { "s" })).small().color(p.faint));
+            if !poll.closed && (msg.sender == me || is_mod) {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("End poll").clicked() {
+                        app.send(chatcraft_core::Command::EndPoll { channel: channel.to_owned(), message: msg.id.clone() });
+                    }
+                });
+            }
+        });
+    });
+    if let Some(i) = clicked {
+        app.vote_poll(channel, &msg.id, i);
+    }
+}
+
+/// A lightweight link card derived from the URL itself (no network fetch).
+fn link_preview(app: &ChatApp, ui: &mut Ui, body: &str) {
+    let Some(url) = first_url(body) else { return };
+    let host = url.split("://").nth(1).unwrap_or(&url).split('/').next().unwrap_or("").trim_start_matches("www.");
+    let (site, blurb): (&str, &str) = known_site(host).unwrap_or((host, "Opens in your browser."));
+    let p = app.palette;
+    Frame::new().fill(p.elevated).corner_radius(8).inner_margin(Margin::same(10)).show(ui, |ui| {
+        ui.set_max_width(420.0);
+        // Accent spine on the left, like a rich embed.
+        ui.horizontal(|ui| {
+            let (bar, _) = ui.allocate_exact_size(vec2(3.0, 44.0), Sense::hover());
+            ui.painter().rect_filled(bar, CornerRadius::same(2), p.accent);
+            ui.vertical(|ui| {
+                ui.label(RichText::new(site).small().strong().color(p.accent));
+                ui.label(RichText::new(blurb).color(p.text));
+                if ui.link(RichText::new(&url).small().color(p.link)).clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(&url));
+                }
+            });
+        });
+    });
+}
+
+fn first_url(body: &str) -> Option<String> {
+    body.split_whitespace()
+        .find(|w| w.starts_with("http://") || w.starts_with("https://"))
+        .map(|w| w.trim_end_matches(['.', ',', ')', ']', '>']).to_owned())
+}
+
+/// A tiny built-in catalog so previews read sensibly without fetching.
+fn known_site(host: &str) -> Option<(&'static str, &'static str)> {
+    Some(match host {
+        h if h.ends_with("matrix.org") => ("Matrix.org", "An open network for secure, decentralised communication."),
+        h if h.ends_with("github.com") => ("GitHub", "Where people build software together."),
+        h if h.ends_with("youtube.com") || h == "youtu.be" => ("YouTube", "Watch, listen and share videos."),
+        h if h.ends_with("crates.io") => ("crates.io", "The Rust community's package registry."),
+        h if h.ends_with("rust-lang.org") => ("Rust", "A language empowering everyone to build reliable, efficient software."),
+        h if h.ends_with("zed.dev") => ("Zed", "A high-performance, multiplayer code editor."),
+        h if h.ends_with("element.io") => ("Element", "Secure messaging on Matrix."),
+        h if h.ends_with("wikipedia.org") => ("Wikipedia", "The free encyclopedia."),
+        _ => return None,
+    })
 }
 
 fn attachment(app: &mut ChatApp, ui: &mut Ui, att: &Attachment) {
@@ -369,6 +476,9 @@ fn action_bar(app: &mut ChatApp, ui: &mut Ui, channel: &str, msg: &Message, rect
                     }
                     if ui.button("📋  Copy text").clicked() {
                         ui.ctx().copy_text(msg.body.clone());
+                    }
+                    if ui.button("↪  Forward…").clicked() {
+                        app.dialog = Some(Dialog::Forward { message: Box::new(msg.clone()), query: String::new() });
                     }
                     if ui.button("🔗  Copy message link").clicked() {
                         ui.ctx().copy_text(format!("https://matrix.to/#/{}/{}", channel, msg.id));

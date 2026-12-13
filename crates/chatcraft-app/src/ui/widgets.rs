@@ -116,6 +116,9 @@ pub fn icon_button(ui: &mut Ui, p: &Palette, icon: &str, tip: &str, active: bool
         ui.painter().rect_filled(resp.rect, CornerRadius::same(6), p.hover.gamma_multiply(0.8));
         ui.painter().text(resp.rect.center(), Align2::CENTER_CENTER, icon, FontId::proportional(16.0), p.strong);
     }
+    // Give screen readers the human label instead of the bare emoji glyph.
+    let label = tip.to_owned();
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, &label));
     resp.on_hover_text(tip)
 }
 

@@ -13,7 +13,8 @@ pub fn show(app: &mut ChatApp, ui: &mut Ui) {
         ui.spacing_mut().item_spacing.y = 8.0;
 
         // Home: DMs and loose rooms.
-        let (home_unread, home_mentions) = app.store.server_unread(HOME);
+        let dnd = app.prefs.mute_all;
+        let (home_unread, home_mentions) = if dnd { (0,0) } else { app.store.server_unread(HOME) };
         let selected = app.server == HOME;
         let resp = widgets::server_icon(ui, &p, "Chat Craft", "chatcraft-home", None, selected);
         decorate(ui, &p, &resp, selected, home_unread > 0, home_mentions);
@@ -29,7 +30,7 @@ pub fn show(app: &mut ChatApp, ui: &mut Ui) {
                 ui.spacing_mut().item_spacing.y = 8.0;
                 for id in app.store.server_order.clone() {
                     let Some(server) = app.store.servers.get(&id).cloned() else { continue };
-                    let (unread, mentions) = app.store.server_unread(&id);
+                    let (unread, mentions) = if dnd { (0,0) } else { app.store.server_unread(&id) };
                     let selected = app.server == id;
                     let img = server.avatar_url.as_deref().and_then(|u| widgets::media_uri(app, ui.ctx(), u));
                     let resp = widgets::server_icon(ui, &p, &server.name, &id, img.as_deref(), selected);

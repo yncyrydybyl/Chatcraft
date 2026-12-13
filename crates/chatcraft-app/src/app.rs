@@ -32,6 +32,8 @@ pub struct Prefs {
     pub last_channel: HashMap<String, String>,
     pub collapsed: HashSet<String>,
     pub recent_emoji: Vec<String>,
+    /// Do-not-disturb: suppress every channel's notification badge.
+    pub mute_all: bool,
 }
 
 impl Default for Prefs {
@@ -49,6 +51,7 @@ impl Default for Prefs {
             last_channel: HashMap::new(),
             collapsed: HashSet::new(),
             recent_emoji: vec!["👍".into(), "❤️".into(), "😂".into(), "🎉".into(), "🔥".into()],
+            mute_all: false,
         }
     }
 }
@@ -68,6 +71,12 @@ pub enum Dialog {
     ConfirmLeave { channel: String },
     Upload { channel: String, path: String },
     Help,
+    /// Pick a destination to re-post a message into.
+    Forward { message: Box<chatcraft_core::Message>, query: String },
+    /// Compose a poll for a channel (or a thread root).
+    Poll { channel: String, thread_root: Option<String>, question: String, options: Vec<String> },
+    /// Send diagnostics / feedback.
+    Feedback { text: String },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +84,8 @@ pub enum SettingsTab {
     Account,
     Appearance,
     Chat,
+    Notifications,
+    Security,
     Performance,
     About,
 }
@@ -84,6 +95,36 @@ pub enum EmojiTarget {
     Composer,
     Thread,
     React(String),
+}
+
+/// Built-in "stickers": large emoji sent on their own, rendered jumbo.
+pub const STICKERS: &[&str] = &[
+    "🎉", "🔥", "😂", "❤️", "👍", "🚀", "🦀", "🐸", "✨", "💯", "🙌", "😎", "🤝", "👀", "🥳", "☕",
+];
+
+/// A message is shown jumbo (sticker-style) when it is only a few emoji.
+pub fn is_jumbo(body: &str) -> bool {
+    let t = body.trim();
+    if t.is_empty() {
+        return false;
+    }
+    let mut count = 0;
+    for ch in t.chars() {
+        if ch.is_whitespace() {
+            continue;
+        }
+        if ch.is_ascii() || ch.is_alphanumeric() {
+            return false;
+        }
+        count += 1;
+        // Variation selectors / ZWJ don't add to the visible count.
+        if !matches!(ch, '\u{200d}' | '\u{fe0f}' | '\u{fe0e}') {
+            if count > 8 {
+                return false;
+            }
+        }
+    }
+    t.chars().filter(|c| !c.is_whitespace() && !matches!(c, '\u{200d}' | '\u{fe0f}' | '\u{fe0e}')).count() <= 3
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -165,6 +206,13 @@ pub struct ChatApp {
     pending_open: Option<String>,
     pub registered_media: HashSet<String>,
     pub picked_emoji: Option<(EmojiTarget, String)>,
+    pub sticker_picker: bool,
+    /// Whether the security tab has fetched the device list this session.
+    pub security_loaded: bool,
+    /// Inline recovery-key entry buffer in the security tab.
+    pub pending_recovery: Option<String>,
+    /// Recent notices/errors, attached to feedback reports.
+    pub log: std::collections::VecDeque<String>,
     pub pending_dialog: Option<Dialog>,
     pub row_cache: RowCache,
     pub stats: crate::perf::Stats,
@@ -214,6 +262,10 @@ impl ChatApp {
             pending_open: None,
             registered_media: HashSet::new(),
             picked_emoji: None,
+            sticker_picker: false,
+            security_loaded: false,
+            pending_recovery: None,
+            log: std::collections::VecDeque::new(),
             pending_dialog: None,
             row_cache: RowCache::default(),
             stats: Default::default(),
@@ -290,6 +342,7 @@ impl ChatApp {
         self.thread = None;
         self.reply_to = None;
         self.editing = None;
+        self.security_loaded = false;
     }
 
     pub fn switch_account(&mut self, user_id: &str) {
@@ -304,11 +357,74 @@ impl ChatApp {
     }
 
     pub fn toast(&mut self, error: bool, text: impl Into<String>) {
+        let text = text.into();
+        self.log.push_back(format!("[{}] {}", if error { "err" } else { "info" }, text));
+        while self.log.len() > 40 {
+            self.log.pop_front();
+        }
         self.toasts.push(Toast {
             error,
-            text: text.into(),
+            text,
             until: Instant::now() + Duration::from_secs(if error { 7 } else { 4 }),
         });
+    }
+
+    /// Mute or unmute a channel. Applies optimistically so the Matrix backend
+    /// (which only writes the push rule) still reflects in the UI at once.
+    pub fn toggle_mute(&mut self, channel: &str) {
+        let muted = self.store.channels.get(channel).map(|c| !c.muted);
+        if let (Some(muted), Some(c)) = (muted, self.store.channels.get_mut(channel)) {
+            c.muted = muted;
+            self.send(Command::SetMuted { channel: channel.to_owned(), muted });
+            self.toast(false, if muted { "Channel muted" } else { "Channel unmuted" });
+        }
+    }
+
+    pub fn forward(&mut self, to: &str, message: chatcraft_core::Message) {
+        self.send(Command::Forward { to: to.to_owned(), message: Box::new(message) });
+        self.open_channel(to);
+        self.toast(false, "Message forwarded");
+    }
+
+    pub fn vote_poll(&mut self, channel: &str, message: &str, option: usize) {
+        let me = self.store.me_id().to_owned();
+        if let Some(m) = self.store.timeline_mut(channel).find_mut(message)
+            && let Some(p) = &mut m.poll {
+                p.vote(option, &me);
+            }
+        self.send(Command::VotePoll { channel: channel.to_owned(), message: message.to_owned(), option });
+    }
+
+    /// Write a feedback/diagnostics report to disk and return its path.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn write_feedback(&self, message: &str) -> std::io::Result<std::path::PathBuf> {
+        use std::io::Write;
+        let dir = dirs::data_dir().unwrap_or_else(|| ".".into()).join("chatcraft");
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join(format!("feedback-{}.txt", now_ms()));
+        let mut f = std::fs::File::create(&path)?;
+        writeln!(f, "{}", self.feedback_report(message))?;
+        Ok(path)
+    }
+
+    /// The diagnostics text; logs are attached by default, like Phoenix.
+    pub fn feedback_report(&self, message: &str) -> String {
+        use std::fmt::Write;
+        let mut s = String::new();
+        let _ = writeln!(s, "ChatCraft {} feedback", env!("CARGO_PKG_VERSION"));
+        let _ = writeln!(s, "backend: {:?}", self.backend_kind);
+        let _ = writeln!(s, "homeserver: {}", self.store.homeserver);
+        let _ = writeln!(s, "device: {}", self.store.device_id);
+        let _ = writeln!(s, "theme: {:?}  scale: {:.2}", self.prefs.theme, self.prefs.font_scale);
+        let _ = writeln!(s, "memory (RSS): {}", crate::perf::mb(crate::perf::rss_bytes()));
+        let _ = writeln!(s, "frames: {}  mean: {:.2} ms  p95: {:.2} ms", self.stats.frames, self.stats.mean_ms(), self.stats.p95_ms());
+        let _ = writeln!(s, "channels: {}  servers: {}", self.store.channels.len(), self.store.servers.len());
+        let _ = writeln!(s, "\n--- message ---\n{message}");
+        let _ = writeln!(s, "\n--- recent log (attached automatically) ---");
+        for line in &self.log {
+            let _ = writeln!(s, "{line}");
+        }
+        s
     }
 
     pub fn next_txn(&mut self) -> String {

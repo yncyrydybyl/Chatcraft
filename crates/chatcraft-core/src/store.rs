@@ -22,7 +22,7 @@ impl Timeline {
         self.messages.iter().find(|m| m.id == id)
     }
 
-    fn find_mut(&mut self, id: &str) -> Option<&mut Message> {
+    pub fn find_mut(&mut self, id: &str) -> Option<&mut Message> {
         self.messages.iter_mut().find(|m| m.id == id)
     }
 

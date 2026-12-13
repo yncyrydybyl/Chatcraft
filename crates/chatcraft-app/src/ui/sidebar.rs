@@ -170,8 +170,9 @@ fn channel_row(app: &mut ChatApp, ui: &mut Ui, c: &Channel) {
     let p = app.palette;
     let selected = app.channel.as_deref() == Some(&c.id);
     let (resp, rect) = widgets::row(ui, &p, 32.0, selected);
-    let unread = c.unread > 0 && !selected;
-    let color = if selected || unread { p.strong } else { p.muted };
+    let silenced = c.muted || app.prefs.mute_all;
+    let unread = c.unread > 0 && !selected && !silenced;
+    let color = if selected || unread { p.strong } else if silenced { p.faint } else { p.muted };
     if unread {
         let dot = egui::Rect::from_center_size(egui::pos2(rect.left() - 6.0, rect.center().y), vec2(4.0, 8.0));
         ui.painter().rect_filled(dot, 2, p.strong);
@@ -181,8 +182,11 @@ fn channel_row(app: &mut ChatApp, ui: &mut Ui, c: &Channel) {
     if c.encrypted {
         name.push_str(" 🔒");
     }
+    if c.muted {
+        name.push_str(" 🔇");
+    }
     widgets::text_at(ui, rect.left_center() + vec2(32.0, 0.0), Align2::LEFT_CENTER, name, 14.5, color, unread);
-    if c.mentions > 0 && !selected {
+    if c.mentions > 0 && !selected && !silenced {
         widgets::badge(ui, &p, rect.right_center() - vec2(16.0, 0.0), c.mentions);
     }
     let resp = match &c.topic {
@@ -263,6 +267,10 @@ fn channel_menu(app: &mut ChatApp, resp: &egui::Response, c: &Channel) {
         }
         if ui.button("Invite people").clicked() {
             app.dialog = Some(Dialog::Invite { channel: c.id.clone(), user: String::new() });
+            ui.close();
+        }
+        if ui.button(if c.muted { "Unmute channel" } else { "Mute channel" }).clicked() {
+            app.toggle_mute(&c.id);
             ui.close();
         }
         if ui.button("Copy channel ID").clicked() {
