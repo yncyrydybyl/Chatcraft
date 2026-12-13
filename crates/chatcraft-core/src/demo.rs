@@ -30,6 +30,10 @@ pub struct DemoBackend {
     seq: u64,
     logged_in: bool,
     rng: u64,
+    /// Power-level overrides set through the role editor.
+    power: HashMap<UserId, i64>,
+    recovery_enabled: bool,
+    recovery_verified: bool,
 }
 
 const PEOPLE: &[(&str, &str, Presence)] = &[
@@ -66,6 +70,9 @@ impl DemoBackend {
             seq: 0,
             logged_in: false,
             rng: clock() | 1,
+            power: HashMap::new(),
+            recovery_enabled: false,
+            recovery_verified: false,
         };
         handle.with_pump(move || backend.pump())
     }
@@ -102,6 +109,18 @@ impl DemoBackend {
         let now = self.now();
         while self.queue.front().is_some_and(|p| p.due <= now) {
             let p = self.queue.pop_front().unwrap();
+            // Internal scheduled actions ride on a Notice so they stay ordered
+            // with the rest of the simulated timeline.
+            if let Event::Notice(n) = &p.event
+                && let Some(rest) = n.strip_prefix("pollvote:") {
+                    let mut it = rest.splitn(3, ':');
+                    if let (Some(ch), Some(msg), Some(voter)) = (it.next(), it.next(), it.next()) {
+                        let (ch, msg, voter) = (ch.to_owned(), msg.to_owned(), voter.to_owned());
+                        let option = self.rand(2);
+                        self.apply_vote(&ch, &msg, option, &voter);
+                    }
+                    continue;
+                }
             if let Event::MessageUpsert(m) = &p.event {
                 self.rooms.entry(m.channel.clone()).or_default().push(m.clone());
             }
@@ -159,18 +178,15 @@ impl DemoBackend {
                 }
             }
             Command::LoadMembers { channel } => {
-                let members = self
-                    .users
-                    .iter()
-                    .map(|u| Member {
-                        user_id: u.id.clone(),
-                        role: match u.id.as_str() {
-                            ME | "@juniper:chatcraft.local" => Role::Admin,
-                            "@craftbot:chatcraft.local" => Role::Moderator,
-                            _ => Role::Member,
-                        },
-                    })
-                    .collect();
+                let members = self.members_snapshot();
+                self.port.emit(Event::Members { channel, members });
+            }
+            Command::SetPowerLevel { channel, user, level } => {
+                self.power.insert(user.clone(), level);
+                let role = Role::from_power_level(level);
+                let name = self.users.iter().find(|u| u.id == user).map(|u| u.name().to_owned()).unwrap_or_else(|| localpart(&user).to_owned());
+                self.system(&channel, format!("set {name} to {}", role_word(role)));
+                let members = self.members_snapshot();
                 self.port.emit(Event::Members { channel, members });
             }
             Command::Join { alias_or_id } => {
@@ -264,7 +280,125 @@ impl DemoBackend {
                     self.port.emit(Event::UserUpsert(me));
                 }
             }
+            Command::SetMuted { channel, muted } => {
+                if let Some(c) = self.channels.get_mut(&channel) {
+                    c.muted = muted;
+                    let c = c.clone();
+                    self.port.emit(Event::ChannelUpsert(c));
+                }
+            }
+            Command::Forward { to, message } => {
+                let id = self.next_id();
+                let mut m = Message::text(&id, &to, ME, self.now(), &message.body);
+                m.kind = message.kind;
+                m.attachment = message.attachment.clone();
+                m.poll = message.poll.clone();
+                self.rooms.entry(to.clone()).or_default().push(m.clone());
+                self.port.emit(Event::MessageUpsert(m));
+            }
+            Command::CreatePoll { channel, question, options, thread_root } => {
+                let id = self.next_id();
+                let mut m = Message::text(&id, &channel, ME, self.now(), "");
+                m.thread_root = thread_root;
+                m.poll = Some(Poll::new(question, options));
+                self.rooms.entry(channel.clone()).or_default().push(m.clone());
+                self.port.emit(Event::MessageUpsert(m));
+                // A couple of simulated members vote over the next few seconds.
+                let voters = [PEOPLE[1].0, PEOPLE[2].0, PEOPLE[3].0];
+                for (i, v) in voters.into_iter().enumerate() {
+                    self.later(900 + i as u64 * 1100, Event::Notice(format!("pollvote:{channel}:{id}:{v}")));
+                }
+            }
+            Command::VotePoll { channel, message, option } => {
+                self.apply_vote(&channel, &message, option, ME);
+            }
+            Command::EndPoll { channel, message } => {
+                if let Some(m) = self.find_mut(&channel, &message)
+                    && let Some(p) = &mut m.poll {
+                        p.closed = true;
+                        let m = m.clone();
+                        self.port.emit(Event::MessageUpsert(m));
+                    }
+            }
+            Command::ListDevices => {
+                let devices = self.device_list();
+                self.port.emit(Event::Devices { devices });
+            }
+            Command::VerifyDevice { device } => {
+                self.port.emit(Event::Notice(format!("Verified {device}")));
+                let devices = self.device_list();
+                self.port.emit(Event::Devices { devices });
+            }
+            Command::SetupRecovery => {
+                self.recovery_enabled = true;
+                self.recovery_verified = true;
+                let key = self.fake_recovery_key();
+                self.port.emit(Event::Recovery { enabled: true, verified: true, recovery_key: Some(key) });
+                let devices = self.device_list();
+                self.port.emit(Event::Devices { devices });
+            }
+            Command::RecoverWithKey { key } => {
+                if key.trim().len() >= 12 {
+                    self.recovery_enabled = true;
+                    self.recovery_verified = true;
+                    self.port.emit(Event::Recovery { enabled: true, verified: true, recovery_key: None });
+                    self.port.emit(Event::Notice("This session is now verified.".into()));
+                    let devices = self.device_list();
+                    self.port.emit(Event::Devices { devices });
+                } else {
+                    self.port.emit(Event::Error("That recovery key doesn't look right.".into()));
+                }
+            }
         }
+    }
+
+    fn members_snapshot(&self) -> Vec<Member> {
+        self.users
+            .iter()
+            .map(|u| Member {
+                user_id: u.id.clone(),
+                role: match self.power.get(&u.id) {
+                    Some(&pl) => Role::from_power_level(pl),
+                    None => match u.id.as_str() {
+                        ME | "@juniper:chatcraft.local" => Role::Admin,
+                        "@craftbot:chatcraft.local" => Role::Moderator,
+                        _ => Role::Member,
+                    },
+                },
+            })
+            .collect()
+    }
+
+    fn apply_vote(&mut self, channel: &str, message: &str, option: usize, voter: &str) {
+        if let Some(m) = self.find_mut(channel, message)
+            && let Some(p) = &mut m.poll {
+                p.vote(option, voter);
+                let m = m.clone();
+                self.port.emit(Event::MessageUpsert(m));
+            }
+    }
+
+    fn device_list(&self) -> Vec<DeviceInfo> {
+        vec![
+            DeviceInfo { device_id: "DEMODEVICE".into(), display_name: Some("ChatCraft (this device)".into()), verified: self.recovery_verified, is_current: true, last_seen: Some(self.now()) },
+            DeviceInfo { device_id: "PHONE42".into(), display_name: Some("ChatCraft Android".into()), verified: self.recovery_verified, is_current: false, last_seen: Some(self.now().saturating_sub(3_600_000)) },
+            DeviceInfo { device_id: "WEBAABB".into(), display_name: Some("Firefox on Linux".into()), verified: false, is_current: false, last_seen: Some(self.now().saturating_sub(86_400_000)) },
+        ]
+    }
+
+    fn fake_recovery_key(&mut self) -> String {
+        // Matrix recovery keys are 48 base58-ish chars in groups of four.
+        const A: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+        let mut out = String::new();
+        for i in 0..12 {
+            if i > 0 {
+                out.push(' ');
+            }
+            for _ in 0..4 {
+                out.push(A[self.rand(A.len())] as char);
+            }
+        }
+        out
     }
 
     fn find_mut(&mut self, channel: &str, id: &str) -> Option<&mut Message> {
@@ -468,6 +602,21 @@ impl DemoBackend {
         }
         let _ = gen_root;
 
+        // A poll and a jumbo-emoji "sticker" so those features are visible.
+        if let Some(room) = self.rooms.get_mut("!general") {
+            let mut poll = Message::text("$poll1", "!general", PEOPLE[0].0, ts + 1000, "");
+            let mut p = Poll::new(
+                "Which backend should we demo on Friday?",
+                vec!["egui + Matrix (native)".into(), "The web (WASM) build".into(), "Both, side by side".into()],
+            );
+            p.vote(0, PEOPLE[1].0);
+            p.vote(2, PEOPLE[2].0);
+            p.vote(0, PEOPLE[3].0);
+            poll.poll = Some(p);
+            room.push(poll);
+            room.push(Message::text("$sticker1", "!general", PEOPLE[2].0, ts + 2000, "🎉"));
+        }
+
         for c in self.channels.values_mut() {
             c.last_activity = self.rooms.get(&c.id).and_then(|r| r.last()).map(|m| m.timestamp).unwrap_or(0);
         }
@@ -498,6 +647,14 @@ impl DemoBackend {
         );
         self.later(4000, Event::Typing { channel: "!general".into(), users: vec![PEOPLE[2].0.into()] });
         self.later(7000, Event::Typing { channel: "!general".into(), users: vec![] });
+    }
+}
+
+fn role_word(role: Role) -> &'static str {
+    match role {
+        Role::Admin => "admin",
+        Role::Moderator => "moderator",
+        Role::Member => "member",
     }
 }
 

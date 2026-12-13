@@ -18,7 +18,7 @@
 pub mod convert;
 mod rooms;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -30,8 +30,10 @@ use matrix_sdk::{
     config::SyncSettings,
     media::{MediaFormat, MediaRequestParameters},
     room::MessagesOptions,
+    encryption::recovery::RecoveryState,
+    notification_settings::RoomNotificationMode,
     ruma::{
-        OwnedEventId, OwnedRoomOrAliasId, OwnedTransactionId, OwnedUserId, UInt,
+        DeviceId, Int, OwnedEventId, OwnedRoomOrAliasId, OwnedTransactionId, OwnedUserId, RoomId, UInt,
         api::client::{
             presence::set_presence,
             receipt::create_receipt::v3::ReceiptType,
@@ -57,7 +59,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 
 use chatcraft_core::model::*;
-use chatcraft_core::protocol::{self, AccountInfo, BackendHandle, Command, Emitter, Event, Outgoing, SyncStatus, Waker};
+use chatcraft_core::protocol::{self, AccountInfo, BackendHandle, Command, DeviceInfo, Emitter, Event, Outgoing, SyncStatus, Waker};
 
 use crate::convert::Converted;
 
@@ -90,6 +92,8 @@ struct Shared {
     /// Own reactions: (room, target, key) -> reaction event id.
     my_reactions: HashMap<(String, String, String), String>,
     my_user_id: String,
+    /// Rooms the user muted this session, reflected onto their channels.
+    muted: HashSet<String>,
 }
 
 struct Backend {
@@ -183,7 +187,17 @@ fn command_label(cmd: &Command) -> &'static str {
         Command::Invite { .. } => "Invite",
         Command::Kick { .. } => "Kick",
         Command::Ban { .. } => "Ban",
+        Command::SetPowerLevel { .. } => "Changing role",
         Command::OpenDm { .. } => "Opening DM",
+        Command::SetMuted { .. } => "Mute",
+        Command::Forward { .. } => "Forward",
+        Command::CreatePoll { .. } => "Creating poll",
+        Command::VotePoll { .. } => "Voting",
+        Command::EndPoll { .. } => "Closing poll",
+        Command::ListDevices => "Loading devices",
+        Command::VerifyDevice { .. } => "Verifying device",
+        Command::SetupRecovery => "Setting up recovery",
+        Command::RecoverWithKey { .. } => "Recovering keys",
         Command::FetchMedia { .. } => "Media download",
         Command::SetDisplayName(_) => "Changing name",
         Command::SetPresence { .. } => "Setting status",
@@ -411,7 +425,112 @@ impl Backend {
                 self.emit.emit(Event::UserUpsert(me));
                 Ok(())
             }
+            Command::SetPowerLevel { channel, user, level } => {
+                let room = self.room(&channel).await?;
+                let uid = OwnedUserId::try_from(user.as_str())?;
+                let lvl = Int::new(level).ok_or_else(|| anyhow!("power level out of range"))?;
+                room.update_power_levels(vec![(&uid, lvl)]).await?;
+                self.load_members(&channel).await
+            }
+            Command::SetMuted { channel, muted } => {
+                {
+                    let mut sh = self.shared.lock().await;
+                    if muted {
+                        sh.muted.insert(channel.clone());
+                    } else {
+                        sh.muted.remove(&channel);
+                    }
+                }
+                let client = self.client().await?;
+                let rid = <&RoomId>::try_from(channel.as_str())?;
+                let mode = if muted { RoomNotificationMode::Mute } else { RoomNotificationMode::AllMessages };
+                // Best-effort: keep the UI in step even if the push-rule write fails.
+                if let Err(e) = client.notification_settings().await.set_room_notification_mode(rid, mode).await {
+                    tracing::warn!("mute push rule: {e}");
+                }
+                self.publish_rooms().await;
+                Ok(())
+            }
+            Command::Forward { to, message } => {
+                let room = self.room(&to).await?;
+                let body = if message.body.is_empty() {
+                    message.attachment.as_ref().map(|a| format!("[{}]", a.name())).unwrap_or_default()
+                } else {
+                    message.body.clone()
+                };
+                room.send(RoomMessageEventContent::text_markdown(body)).await?;
+                Ok(())
+            }
+            Command::CreatePoll { channel, question, options, thread_root: _ } => {
+                // Federated as a readable text message; interactive tallying is
+                // a client feature (the demo backend drives it live).
+                let room = self.room(&channel).await?;
+                let mut body = format!("📊 **{question}**");
+                for (i, o) in options.iter().enumerate() {
+                    body.push_str(&format!("\n{}. {o}", i + 1));
+                }
+                room.send(RoomMessageEventContent::text_markdown(body)).await?;
+                Ok(())
+            }
+            Command::VotePoll { .. } | Command::EndPoll { .. } => Ok(()),
+            Command::ListDevices => {
+                self.emit_devices().await?;
+                self.emit_recovery().await
+            }
+            Command::VerifyDevice { device } => {
+                let client = self.client().await?;
+                let uid = client.user_id().ok_or_else(|| anyhow!("no user"))?.to_owned();
+                let did: &DeviceId = device.as_str().into();
+                if let Some(dev) = client.encryption().get_device(&uid, did).await? {
+                    dev.verify().await?;
+                    self.emit.emit(Event::Notice(format!("Verified {device}")));
+                }
+                self.emit_devices().await
+            }
+            Command::SetupRecovery => {
+                let client = self.client().await?;
+                let key = client.encryption().recovery().enable().await?;
+                self.emit.emit(Event::Recovery { enabled: true, verified: true, recovery_key: Some(key) });
+                self.emit_devices().await
+            }
+            Command::RecoverWithKey { key } => {
+                let client = self.client().await?;
+                client.encryption().recovery().recover(key.trim()).await?;
+                self.emit.emit(Event::Notice("This session is now verified.".into()));
+                self.emit_recovery().await?;
+                self.emit_devices().await
+            }
         }
+    }
+
+    /// List this account's devices with their verification state.
+    async fn emit_devices(&self) -> Result<()> {
+        let client = self.client().await?;
+        let me = client.user_id().ok_or_else(|| anyhow!("no user"))?.to_owned();
+        let current = client.device_id().map(|d| d.to_string());
+        let resp = client.devices().await?;
+        let mut devices = Vec::new();
+        for d in resp.devices {
+            let verified = matches!(client.encryption().get_device(&me, &d.device_id).await, Ok(Some(dev)) if dev.is_verified());
+            devices.push(DeviceInfo {
+                device_id: d.device_id.to_string(),
+                display_name: d.display_name,
+                verified,
+                is_current: Some(d.device_id.to_string()) == current,
+                last_seen: d.last_seen_ts.map(|t| u64::from(t.0)),
+            });
+        }
+        self.emit.emit(Event::Devices { devices });
+        Ok(())
+    }
+
+    async fn emit_recovery(&self) -> Result<()> {
+        let client = self.client().await?;
+        let state = client.encryption().recovery().state();
+        let enabled = matches!(state, RecoveryState::Enabled | RecoveryState::Incomplete);
+        let verified = matches!(state, RecoveryState::Enabled);
+        self.emit.emit(Event::Recovery { enabled, verified, recovery_key: None });
+        Ok(())
     }
 
     // ---------------------------------------------------------------- auth
@@ -878,10 +997,12 @@ impl Backend {
     async fn publish_rooms(&self) {
         let Ok(client) = self.client().await else { return };
         let snapshot = rooms::snapshot(&client).await;
+        let muted = self.shared.lock().await.muted.clone();
         for s in snapshot.servers {
             self.emit.emit(Event::ServerUpsert(s));
         }
-        for c in snapshot.channels {
+        for mut c in snapshot.channels {
+            c.muted = muted.contains(&c.id);
             self.emit.emit(Event::ChannelUpsert(c));
         }
     }

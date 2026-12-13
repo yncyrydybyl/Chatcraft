@@ -82,7 +82,26 @@ pub enum Command {
     Invite { channel: ChannelId, user: UserId },
     Kick { channel: ChannelId, user: UserId, reason: Option<String> },
     Ban { channel: ChannelId, user: UserId, reason: Option<String> },
+    /// Set a member's power level (0 member, 50 moderator, 100 admin).
+    SetPowerLevel { channel: ChannelId, user: UserId, level: i64 },
     OpenDm { user: UserId },
+
+    /// Silence a channel's notifications (keeps the unread count).
+    SetMuted { channel: ChannelId, muted: bool },
+    /// Re-post an existing message into another channel.
+    Forward { to: ChannelId, message: Box<Message> },
+    CreatePoll { channel: ChannelId, question: String, options: Vec<String>, thread_root: Option<MessageId> },
+    VotePoll { channel: ChannelId, message: MessageId, option: usize },
+    EndPoll { channel: ChannelId, message: MessageId },
+
+    /// Enumerate this account's devices/sessions.
+    ListDevices,
+    /// Mark another of my devices as verified (demo/best-effort).
+    VerifyDevice { device: String },
+    /// Set up secure key backup, returning a recovery key once.
+    SetupRecovery,
+    /// Restore key backup / verify this session with a recovery key.
+    RecoverWithKey { key: String },
 
     /// Download media (`mxc://` or backend-specific URL) for display.
     FetchMedia { url: String },
@@ -131,9 +150,25 @@ pub enum Event {
 
     Media { url: String, data: Result<std::sync::Arc<Vec<u8>>, String> },
 
+    /// This account's devices/sessions.
+    Devices { devices: Vec<DeviceInfo> },
+    /// Secure-storage / key-backup state, plus a freshly minted recovery key.
+    Recovery { enabled: bool, verified: bool, recovery_key: Option<String> },
+
     /// Transient feedback to show as a toast.
     Notice(String),
     Error(String),
+}
+
+/// One of the account's login sessions, as shown in the security settings.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeviceInfo {
+    pub device_id: String,
+    pub display_name: Option<String>,
+    pub verified: bool,
+    pub is_current: bool,
+    /// Last-seen timestamp in ms, if the server reports one.
+    pub last_seen: Option<Timestamp>,
 }
 
 /// Function the backend calls after queueing events, so the UI can repaint.

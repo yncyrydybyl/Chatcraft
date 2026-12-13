@@ -164,6 +164,8 @@ pub struct Channel {
     /// For DMs: the other party.
     pub dm_user: Option<UserId>,
     pub last_activity: Timestamp,
+    /// Muted channels still count unread but never raise a notification badge.
+    pub muted: bool,
 }
 
 impl Channel {
@@ -183,6 +185,7 @@ impl Channel {
             pinned: Vec::new(),
             dm_user: None,
             last_activity: 0,
+            muted: false,
         }
     }
 
@@ -235,6 +238,43 @@ pub enum SendState {
     Failed,
 }
 
+/// A simple single- or multi-choice poll carried inside a message.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Poll {
+    pub question: String,
+    pub options: Vec<String>,
+    /// Voters per option, index-aligned with `options`.
+    pub votes: Vec<Vec<UserId>>,
+    pub closed: bool,
+}
+
+impl Poll {
+    pub fn new(question: impl Into<String>, options: Vec<String>) -> Self {
+        let n = options.len();
+        Self { question: question.into(), options, votes: vec![Vec::new(); n], closed: false }
+    }
+
+    /// Record `voter` for `option`, removing them from any other option
+    /// (single choice). Returns false if the index is out of range.
+    pub fn vote(&mut self, option: usize, voter: &str) -> bool {
+        if option >= self.options.len() || self.closed {
+            return false;
+        }
+        let already = self.votes[option].iter().any(|v| v == voter);
+        for slot in &mut self.votes {
+            slot.retain(|v| v != voter);
+        }
+        if !already {
+            self.votes[option].push(voter.to_owned());
+        }
+        true
+    }
+
+    pub fn total(&self) -> usize {
+        self.votes.iter().map(|v| v.len()).sum()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Message {
     pub id: MessageId,
@@ -245,6 +285,8 @@ pub struct Message {
     /// Markdown-ish plain body.
     pub body: String,
     pub attachment: Option<Attachment>,
+    /// Present when this message is a poll.
+    pub poll: Option<Poll>,
     pub reply_to: Option<MessageId>,
     /// Root event if this message lives in a thread.
     pub thread_root: Option<MessageId>,
@@ -272,6 +314,7 @@ impl Message {
             kind: MessageKind::Text,
             body: body.into(),
             attachment: None,
+            poll: None,
             reply_to: None,
             thread_root: None,
             edited: false,

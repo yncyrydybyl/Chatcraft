@@ -102,6 +102,13 @@ pub struct Store {
     pub media: HashMap<String, MediaState>,
     pub accounts: Vec<crate::protocol::AccountInfo>,
 
+    /// This account's login sessions (security settings).
+    pub devices: Vec<crate::protocol::DeviceInfo>,
+    /// (key backup enabled, this session verified).
+    pub recovery: Option<(bool, bool)>,
+    /// A freshly generated recovery key, shown once then cleared by the UI.
+    pub recovery_key: Option<String>,
+
     /// Toasts waiting to be shown: (is_error, text).
     pub toasts: Vec<(bool, String)>,
 }
@@ -147,8 +154,12 @@ impl Store {
         v
     }
 
+    /// Server badge totals. Muted channels are excluded, like Discord.
     pub fn server_unread(&self, server: &str) -> (u32, u32) {
-        self.channels_of(server).iter().fold((0, 0), |(u, m), c| (u + c.unread, m + c.mentions))
+        self.channels_of(server)
+            .iter()
+            .filter(|c| !c.muted)
+            .fold((0, 0), |(u, m), c| (u + c.unread, m + c.mentions))
     }
 
     /// Apply one backend event.
@@ -301,6 +312,13 @@ impl Store {
                     Err(e) => MediaState::Failed(e),
                 };
                 self.media.insert(url, state);
+            }
+            Event::Devices { devices } => self.devices = devices,
+            Event::Recovery { enabled, verified, recovery_key } => {
+                self.recovery = Some((enabled, verified));
+                if recovery_key.is_some() {
+                    self.recovery_key = recovery_key;
+                }
             }
             Event::Notice(n) => self.toasts.push((false, n)),
             Event::Error(e) => self.toasts.push((true, e)),
