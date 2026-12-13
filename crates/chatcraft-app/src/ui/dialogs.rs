@@ -463,7 +463,7 @@ fn body(app: &mut ChatApp, ui: &mut Ui, dialog: Dialog) -> Outcome {
             });
             let (ok, cancel) = buttons(ui, app, "Save report", !text.trim().is_empty());
             if ok {
-                #[cfg(not(target_arch = "wasm32"))]
+                #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
                 match app.write_feedback(text.trim()) {
                     Ok(path) => {
                         ui.ctx().copy_text(path.display().to_string());
@@ -471,7 +471,7 @@ fn body(app: &mut ChatApp, ui: &mut Ui, dialog: Dialog) -> Outcome {
                     }
                     Err(e) => app.toast(true, format!("Could not save feedback: {e}")),
                 }
-                #[cfg(target_arch = "wasm32")]
+                #[cfg(any(target_arch = "wasm32", target_os = "android"))]
                 {
                     ui.ctx().copy_text(app.feedback_report(text.trim()));
                     app.toast(false, "Feedback report copied to clipboard");

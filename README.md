@@ -81,6 +81,27 @@ cd crates/chatcraft-app && trunk serve
 In the browser, the app runs the offline demo backend. The Matrix backend is
 native-only for now (see the roadmap).
 
+### Android build (demo backend)
+
+Like the web build, the Android app runs the offline **demo backend** only — the
+Matrix stack (sqlite + aws-lc-rs) is not cross-compiled. It ships as a
+NativeActivity (`cargo-apk`, `android-native-activity`), with `android_main` in
+[`crates/chatcraft-app/src/lib.rs`](crates/chatcraft-app/src/lib.rs).
+
+```sh
+rustup target add aarch64-linux-android
+cargo install cargo-apk
+# Android SDK + NDK must be installed; point to them:
+export ANDROID_HOME=/path/to/android-sdk
+export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/26.3.11579264"
+
+./scripts/build-apk.sh            # stripped, self-signed release APK
+```
+
+The script builds the release `.so`, packages it into an aligned APK and signs it
+with a throwaway keystore it generates under `target/` (never committed). The
+result is sideload-ready: `adb install target/chatcraft-release.apk`.
+
 ## Features
 
 **Accounts and sync**

@@ -219,7 +219,7 @@ pub struct ChatApp {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg_attr(any(target_arch = "wasm32", target_os = "android"), allow(dead_code))]
 pub enum BackendKind {
     None,
     Demo,
@@ -273,8 +273,8 @@ impl ChatApp {
         if app.prefs.show_members {
             app.right = Some(RightPanel::Members);
         }
-        // Try to resume a saved Matrix session straight away.
-        #[cfg(not(target_arch = "wasm32"))]
+        // Desktop: resume a saved Matrix session straight away, or run the demo.
+        #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
         if std::env::args().any(|a| a == "--demo" || a == "--bench") {
             app.start_demo(&cc.egui_ctx);
         } else {
@@ -282,6 +282,9 @@ impl ChatApp {
             app.send(Command::Restore);
             app.login.busy = true;
         }
+        // Android has no Matrix backend compiled in, so boot straight into the demo.
+        #[cfg(target_os = "android")]
+        app.start_demo(&cc.egui_ctx);
         #[cfg(target_arch = "wasm32")]
         let _ = &cc;
         app.stats.app_ready_ms = Some(crate::perf::since_start_ms());
@@ -304,7 +307,7 @@ impl ChatApp {
         }));
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
     pub fn start_matrix(&mut self, ctx: &egui::Context) {
         if self.backend_kind == BackendKind::Matrix {
             return;
@@ -314,9 +317,9 @@ impl ChatApp {
         self.backend_kind = BackendKind::Matrix;
     }
 
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(target_arch = "wasm32", target_os = "android"))]
     pub fn start_matrix(&mut self, _ctx: &egui::Context) {
-        self.toast(true, "The web build runs the offline demo. Use the native app to connect to Matrix.");
+        self.toast(true, "This build runs the offline demo. Use the desktop app to connect to Matrix.");
     }
 
     pub fn login(&mut self, ctx: &egui::Context) {
@@ -394,7 +397,7 @@ impl ChatApp {
     }
 
     /// Write a feedback/diagnostics report to disk and return its path.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
     pub fn write_feedback(&self, message: &str) -> std::io::Result<std::path::PathBuf> {
         use std::io::Write;
         let dir = dirs::data_dir().unwrap_or_else(|| ".".into()).join("chatcraft");

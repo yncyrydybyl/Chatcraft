@@ -10,19 +10,47 @@ license.workspace = true
 name = "chatcraft"
 path = "src/main.rs"
 
+# On Android the app is a NativeActivity shared library (built with cargo-apk),
+# so it needs a cdylib target whose exported `android_main` is the entry point.
+[lib]
+name = "chatcraft"
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
 [dependencies]
 chatcraft-core.workspace = true
-eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "system_fonts", "glow", "persistence", "wayland", "x11"] }
+# Cross-platform eframe base; platform extras are added per target below.
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "persistence"] }
 egui = { version = "0.38", features = ["monochrome_emoji_fonts"] }
 egui_extras = { version = "0.38", features = ["image"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 serde.workspace = true
 web-time = "1"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# Desktop (not web, not Android): the real Matrix backend plus desktop windowing.
+[target.'cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))'.dependencies]
 chatcraft-matrix.workspace = true
 dirs = "6"
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "system_fonts", "wayland", "x11"] }
+
+# Android: demo backend only, like the web build. NativeActivity glue via winit.
+[target.'cfg(target_os = "android")'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["android-native-activity"] }
+winit = { version = "0.30", default-features = false, features = ["android-native-activity"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = ["Window", "Document", "HtmlCanvasElement"] }
+
+# cargo-apk packaging metadata for the Android demo build.
+[package.metadata.android]
+package = "org.chatcraft.app"
+build_targets = ["aarch64-linux-android"]
+strip = "strip"
+
+[package.metadata.android.sdk]
+min_sdk_version = 24
+target_sdk_version = 34
+
+[package.metadata.android.application]
+label = "ChatCraft"
