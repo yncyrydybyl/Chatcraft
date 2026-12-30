@@ -217,3 +217,11 @@ KKH wurde zuerst übersehen; der Hinweis stand in der Lizenzliste der App (Trixn
 - Keine Spur: Facebook, Messenger, WhatsApp, Instagram, Google Messages, Google Chat, Google Meet, Teams, Outlook, Slack, Discord, Telegram, Signal, Viber, Zoom, LinkedIn, Snapchat. Verpackter oder verschleierter Code kann Spuren verbergen.
 - Nextcloud Talk: enthält die Verschlüsselungsbibliothek vodozemac, aber keine Spur des Matrix-Protokolls.
 - Nicht geladen: Webex, Wickr, drei geratene Palantir-Paketnamen.
+
+## Apps aus der Suche in anderen Stores (APKPure)
+
+- Matrix enthalten: GroupAlarm `com.groupalarm.app` 3.3.4, Rappler `com.rappler.mobile` 2.0.3, BLACKPIN `de.blackpin.live` 3.6.2, GetSafeNow `com.getsafenow.app`, quali.chat `chat.quali.android`.
+- Eigene Namen bei BLACKPIN: `de.blackpin.call.encryption_key`, `de.blackpin.call.encryption_key_request`, `m.custom_receipt.v2`.
+- Nicht geladen: Vivendi Messenger, C-COM, zwei geratene Siemens-Paketnamen.
+- SalaX Secure Messaging `com.ssh.securemessaging`: Ergebnis siehe unten.
+  - com.ssh.securemessaging | 151 MB | uses Matrix 
