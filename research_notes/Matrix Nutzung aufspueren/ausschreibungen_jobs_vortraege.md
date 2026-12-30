@@ -90,3 +90,5 @@ Die Promon-Vergabe ist für das APK-Vorhaben wichtig: Falls der Schutz in BwMess
 2. **In APKs und Lizenzhinweisen nach Trixnity suchen**, nicht nur nach `org.matrix.*`.
 3. **Projekt der FITKO auf Open CoDE ansehen** ([matrix-g2x](https://gitlab.opencode.de/fitko/matrix-g2x), [Pilot](https://gitlab.opencode.de/fitko/g2x-matrix-pilot); Links aus den Vorträgen, nicht geöffnet): Der Auftrag verlangt Matrix-Erweiterungen und die Anbindung von Fachverfahren. Dort sind Event-Typen jenseits von Chat am ehesten öffentlich nachlesbar.
 4. **Folien und Videos 2026** von Labrys, MSG GOV, Waldur und Famedly/ELGA auswerten.
+
+> **Nachtrag 30.12.2026:** MSG GOV hat doch einen Eintrag bei Google Play (`br.gov.comunicacaosegura`), siehe `suedamerika.md`. Nicht gescannt, weil die Verordnung die App als „material de acesso restrito“ bezeichnet.
