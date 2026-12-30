@@ -225,3 +225,95 @@ KKH wurde zuerst übersehen; der Hinweis stand in der Lizenzliste der App (Trixn
 - Nicht geladen: Vivendi Messenger, C-COM, zwei geratene Siemens-Paketnamen.
 - SalaX Secure Messaging `com.ssh.securemessaging`: Ergebnis siehe unten.
   - com.ssh.securemessaging | 151 MB | uses Matrix 
+
+## Asien und Südamerika (APKPure)
+
+- Matrix: Owla `com.goldenowl.gochat` 1.9.8 (Vietnam).
+- Unklar: Viettel Tammi `com.viettel.appviettel`: Verschlüsselungsbibliothek vodozemac im Modul "secretchatcrypto", keine Spur des Matrix-Protokolls.
+- Keine Spur: Mocha `com.viettel.mocha.app`, LaoOne `com.unitel.laoone`.
+- Nicht geladen: Beep Pakistan, Uchar, Nexxo Chat.
+
+### Owla: eigene Namen (`com.goldenowl.gochat.*`, Art nicht ablesbar)
+
+- `activity_viewed`
+- `ai_access`
+- `ai_answer`
+- `ai_room.topics`
+- `apk`
+- `batch_anchor`
+- `batch_id`
+- `batch_index`
+- `bots`
+- `broadcast_center`
+- `calendar`
+- `channel_type`
+- `company_owner`
+- `crm`
+- `crm_aliases`
+- `crm_ref`
+- `crm_touch`
+- `customer`
+- `device_report`
+- `device_sync`
+- `digest_settings`
+- `digest_tasks_done`
+- `directory`
+- `directory_config`
+- `directory_modules`
+- `directory_public_rooms`
+- `directory_settings`
+- `discussion`
+- `discussion_closed`
+- `discussion_created`
+- `discussion_digest`
+- `documents`
+- `external_accounts`
+- `flags`
+- `flow_source`
+- `folders`
+- `group`
+- `history-sync`
+- `home_dismissed`
+- `i18n_key`
+- `journal`
+- `journal.feedback`
+- `journal_config`
+- `journal_status`
+- `l10n_key`
+- `l10n_params`
+- `marked_unread`
+- `meeting`
+- `meeting_created`
+- `meeting_rsvp`
+- `migrations`
+- `must_change_password`
+- `mutes`
+- `needs_consent`
+- `note_transfer`
+- `org_structure`
+- `questions`
+- `report`
+- `room_directory`
+- `room_groups`
+- `roomtask_roots`
+- `sample_data`
+- `section_order`
+- `starred_threads`
+- `stg`
+- `sticker_packs`
+- `storage`
+- `task_plans`
+- `tasksl`
+- `team.capabilities`
+- `vault`
+- `vault.device`
+- `vault.devices`
+- `vault.item`
+- `vault.keys`
+- `vault.keyshare`
+- `vault.master`
+- `vault.member`
+- `vault.pm`
+- `vault.pm_room`
+- `vault.registry`
+- `vault_favorites`
