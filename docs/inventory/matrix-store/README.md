@@ -1,0 +1,50 @@
+# Inventory stored only in encrypted Matrix rooms
+
+No Django and no separate database. The room holds the data, each client searches locally.
+
+## How it works
+
+1. **A change is a small encrypted event.** "Crate 0012, place = Truck 1", with device, running number and time.
+2. **A snapshot is an encrypted file, not a set of events.** It is uploaded like any encrypted attachment, so the 64 KB event limit does not apply. The key travels inside an encrypted event.
+3. **One state event points to the newest snapshot.** State is readable by the server, so it contains only an event ID.
+4. **Opening the inventory:** follow the pointer, download and decrypt the snapshot, apply the changes since then, build the index in memory. ChatCraft can keep the result in an encrypted local database.
+5. **Search never leaves the device.**
+
+One room per storage area. Photos are separate encrypted attachments, loaded only when viewed.
+
+## Rules that keep it correct
+
+- Every field keeps the time of its last change; the later change wins. Order of arrival and duplicates do not matter, so any homeserver may deliver late and phones may work offline.
+- Running numbers per device reveal missing changes. The client then asks the room again.
+- A snapshot records which changes it contains, so late ones are still applied.
+- A keeper's client writes a new snapshot after about 500 changes, after a member joins, and after a member leaves. New members need this because they cannot normally decrypt older events. (Matrix 1.19 adds history sharing on invite; client support was not verified.)
+
+## QR labels
+
+`https://<app>/#/<room>/<crate>`: the part after `#` is not sent to the web server. The page must be a Matrix client itself, so members log in once per device. Others see only "belongs to ...".
+
+## Measured
+
+`node --test store.test.mjs` and `node bench.mjs`. Synthetic data, Node on a cloud machine, median of 7 runs. Phones will be slower. Network and Megolm are not included.
+
+| Crates | Items | Snapshot | Decrypt and load | Build index | Search |
+|---|---|---|---|---|---|
+| 500 | 5,000 | 121 KB | 6 ms | 5 ms | 0.3 ms |
+| 5,000 | 50,000 | 1.2 MB | 70 ms | 62 ms | 1.4 ms |
+| 20,000 | 200,000 | 4.9 MB | 859 ms | 305 ms | 5.7 ms |
+
+## What it cannot do
+
+- **The server cannot enforce roles.** It sees only "encrypted event". Clients must ignore changes the sender was not allowed to make. The test covers the rule itself; which power level counts when roles have since changed is still open.
+- **A snapshot has to be trusted.** Accept it only from keepers. Members who hold the full log can recompute and compare.
+- **No secrets inside a room.** Private boxes need their own room.
+- **Removed members keep what they already downloaded.**
+- **The server still sees** who is in the room, who writes and when.
+- **Losing all keys loses the inventory.** Key backup is required, and a regular export is wise.
+- **Someone's clock may be wrong.** Clients should refuse times far in the future.
+- **Homeservers may delete old media,** so snapshots must be renewed even without changes.
+- **A bot needs its own device and keys,** and then sees everything in the room. It is optional.
+
+## Not proven yet
+
+Nothing here has run against a homeserver. Next: the same store in Rust in `chatcraft-core`, sent through `chatcraft-matrix`, tested with two users on two federated servers.

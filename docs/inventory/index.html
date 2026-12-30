@@ -119,7 +119,11 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;v
 <div><h3>Keep the inventory out of room state</h3>
 <p>Storing each box as a Matrix state event looks elegant, but I recommend against it. State events are not encrypted, even in encrypted rooms, so the homeserver could read where valuable things are. Events are capped at 65,536 bytes, and thousands of boxes would burden every member's client.</p>
 <p>So the database is the source of truth and the room receives short messages such as "Mika moved K7M4 to Truck 1". The widget proves who you are through Matrix OpenID, a merged proposal.</p>
-<p>Structured bot commands (MSC4391) are still in review and Element does not read them yet, so plain <code>!kiste</code> text must always work. ChatCraft can show the structured version as real menus.</p></div></div></div></section>
+<p>Structured bot commands (MSC4391) are still in review and Element does not read them yet, so plain <code>!kiste</code> text must always work. ChatCraft can show the structured version as real menus.</p></div></div>
+<h3 style="margin-top:28px">Alternative: no database, everything end-to-end encrypted</h3>
+<p>If no server may read the inventory, the room can hold all of it. Changes are small encrypted events. Now and then a client uploads the full inventory as one encrypted file, which avoids the event size limit. Each device decrypts it and searches locally.</p>
+<p>In a test with 5,000 crates and 50,000 items, the file was 1.2 MB, loading and indexing took about 0.13 seconds on a cloud machine, and a search under 2 milliseconds. It has not run against a homeserver yet.</p>
+<p>The price: roles are enforced by clients, not the server; private boxes need their own room; and losing all keys loses the inventory. It suits personal boxes and new federated groups. For c-base, crates remains the start.</p></div></section>
 
 <section class="band alt" id="photo"><div class="in"><h2>Photos suggest, people confirm</h2><div class="g3">
 <div><h3>First: read what is printed</h3><p>QR codes, barcodes, serial numbers and handwriting on the box. Reliable, cheap, and can run on the phone.</p></div>
