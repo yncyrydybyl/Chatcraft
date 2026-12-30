@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kiste inventory concept</title>
+<meta name="claude:search" content="Concept and clickable prototype for Kiste, a Matrix-based inventory for storage boxes: moving house, hackerspaces and event crews. Try a chat bot and a full-screen widget that share the same data, switch roles, scan labels, and pack for an event. Includes a comparison of existing inventory tools, a permission model, c-base and CCC integration, and a build plan. Bold blue crate look with orange tape.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1330);--ink:light-dark(#101a3c,#eef1ff);--soft:light-dark(#4b567c,#aeb8e0);--blue:#1d43c9;--deep:#142f92;--tape:#ff6a1f;--line:light-dark(#cdd4ec,#2c3870);--panel:light-dark(#edf0fb,#151f4a);--card:light-dark(#fff,#1b2759);--link:light-dark(#1d43c9,#9db4ff);--bad:light-dark(#b3261e,#ff9d94)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:14px}h3{font-size:22px;margin-bottom:6px}
+p{max-width:68ch;margin:0 0 14px}a{color:var(--link)}ul{padding-left:20px;margin:0 0 14px}li{margin-bottom:6px;max-width:68ch}
+code{font-size:.9em;overflow-wrap:anywhere}
+.band{padding:clamp(28px,4.5vw,64px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+.hero{background:var(--blue);color:#fff;padding-top:30px}.hero .in>p{color:#dfe6ff;margin-top:10px}
+.alt{background:var(--panel)}
+nav{display:flex;gap:20px;overflow-x:auto;padding:12px max(5vw,16px);background:var(--deep)}nav a{color:#fff;flex:none;text-decoration:none;font-weight:500;padding:8px 0}nav a:hover{text-decoration:underline}
+button,input,select{font:inherit;color:inherit;border-radius:6px;min-height:44px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);padding:6px 14px;font-weight:600}
+button:hover{border-color:var(--link)}button.go{background:var(--tape);border-color:var(--tape);color:#241000}
+button:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--tape);outline-offset:2px}
+input,select{border:1px solid var(--line);background:var(--card);padding:6px 12px;font-size:16px;width:100%}
+.ctl{display:flex;flex-wrap:wrap;gap:14px;margin:18px 0 14px}.ctl label{font-size:14px;color:#dfe6ff;flex:1 1 200px;max-width:320px}.ctl select{color:var(--ink);display:block;margin-top:4px}
+.app{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);background:var(--bg);color:var(--ink);border-radius:10px;overflow:hidden;height:620px}
+.chat{background:#22262f;color:#d9dce3;display:flex;flex-direction:column;height:620px}
+.chat header,.wid header{padding:10px 16px;font-weight:600;display:flex;align-items:center;min-height:56px;gap:10px}
+.chat header{border-bottom:1px solid #14161c}
+#log{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;font-size:15px}
+.m b{display:block;font-size:14px;color:#6cc4ff}.m.bot b{color:#5fd0bf}.m div{white-space:pre-line}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:8px 16px}.chips button{flex:none;background:#2c313c;border-color:#454c5c;color:#f3f4f7;font-size:14px;font-weight:500}
+.chat form{display:flex;gap:8px;padding:8px 16px 16px}.chat input{background:#2c313c;border-color:#454c5c;color:#f3f4f7}
+.wid{display:flex;flex-direction:column;height:620px}
+.tabs{display:flex;border-bottom:1px solid var(--line)}.tabs button{flex:1;border:0;border-radius:0;background:none;border-bottom:4px solid transparent;padding:6px 4px}.tabs button[aria-pressed=true]{border-color:var(--tape)}
+#view{flex:1;overflow-y:auto;padding:16px}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-bottom:8px;font-weight:500;padding:8px 12px}
+.row span{flex:1}.row small,.dim{color:var(--soft);font-size:14px;display:block;font-weight:400}
+.code{font:700 17px "Barlow Condensed",sans-serif;background:var(--tape);color:#241000;padding:2px 8px;border-radius:3px;flex:none}
+.item{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:6px 0}.item span{flex:1}.item button{font-size:14px}
+.act{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.view p{color:inherit}.warn{color:var(--bad);font-weight:600}
+.shelf{background:light-dark(#dfe4f5,#0f1840);border-radius:8px;padding:12px 12px 4px}
+.tier{display:flex;flex-wrap:wrap;gap:10px;align-items:end;border-bottom:9px solid light-dark(#8791b5,#5463a0);margin-bottom:14px;padding-top:8px}
+.crate{border:0;border-radius:5px 5px 2px 2px;background:linear-gradient(#2f58e4,#1d43c9);color:#fff;width:112px;height:86px;padding:8px;display:grid;place-content:center;position:relative;box-shadow:inset 0 -12px #142f92}
+.crate::before{content:"";position:absolute;top:10px;left:34px;right:34px;height:9px;border-radius:5px;background:#0d2069}
+.crate .code{margin-top:10px}.crate.on{outline:4px solid var(--tape)}
+.crate.card{background:linear-gradient(#c79a63,#b48450);box-shadow:inset 0 -12px #8f6536}.crate.card::before{background:#6e4b24}
+.labels{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.label{background:#fff;color:#111;border:1px solid #888;border-radius:4px;padding:10px;display:flex;gap:10px;align-items:center}.label svg{width:92px;height:92px;flex:none}.label strong{font:700 30px/1 "Barlow Condensed",sans-serif;display:block}.label small{font-size:13px;line-height:1.25;display:block}
+.bar{height:12px;background:var(--panel);border-radius:6px;overflow:hidden;margin:6px 0 14px}.bar i{display:block;height:100%;background:var(--tape)}
+.note{font-size:14px;color:#dfe6ff;margin:12px 0 0!important}
+.g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:28px 36px}.g3 p{margin-bottom:0}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:32px 48px}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--line)}th{font-weight:600}
+.y{font-weight:600}.n{color:var(--soft)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px;margin:18px 0}.steps div{background:var(--blue);color:#fff;padding:16px}.steps div:last-child{background:var(--tape);color:#241000}.steps b{display:block;font:700 20px/1.1 "Barlow Condensed",sans-serif;margin-bottom:6px}
+.q{border-top:4px solid var(--tape);padding-top:12px}
+@media(max-width:820px){.app{grid-template-columns:1fr;height:auto}.chat{order:2;height:420px}.wid{height:580px}}
+@media(max-width:760px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0 3px 8.5em}.stack td::before{content:attr(data-l);float:left;width:8em;margin-left:-8.5em;color:var(--soft)}}
+</style></head><body>
+<section class="band hero" id="try"><div class="in">
+<h1>Kiste: find, pack and lend boxes from a Matrix room</h1>
+<p>The room is the crew, the history and the access list. The label opens the box. Everything can be done in the full-screen widget or by typing to the bot. Both sides below work on the same data, so try either.</p>
+<div class="ctl"><label for="space">Whose boxes<select id="space"></select></label><label for="role">You are<select id="role"></select></label></div>
+<div class="app">
+<div class="chat"><header id="room"></header><div id="log" aria-live="polite"></div><div class="chips" id="chips"></div>
+<form id="f"><input id="msg" autocomplete="off" aria-label="Message to the bot" placeholder="!kiste find hdmi"><button class="go">Send</button></form></div>
+<div class="wid"><header><span id="ttl" style="flex:1"></span><button id="undo">Undo</button></header><div class="tabs" id="tabs"></div><div id="view"></div></div>
+</div>
+<p class="note">Prototype. All people, places, boxes and contents are invented. Scanning and photo recognition are simulated here. The QR codes under Labels are real codes with a placeholder address.</p>
+</div></section>
+<nav aria-label="Sections"><a href="#idea">Concept</a><a href="#compare">Comparison</a><a href="#rights">Permissions</a><a href="#matrix">Matrix design</a><a href="#photo">Photos</a><a href="#hook">c-base and CCC</a><a href="#plan">Build plan</a><a href="#ask">Decisions</a><a href="#src">Sources</a></nav>
+
+<section class="band" id="idea"><div class="in"><h2>Three situations, one box model</h2>
+<p>Everything is a place, a box or an item. Boxes go inside boxes and places, so moving a box moves its contents. What differs between uses is the job people come to do.</p>
+<div class="g3">
+<div><h3>Personal boxes and Umzug</h3><p>The job is "which box is the kettle in?". Number the box, photograph it open, close it, stick on a label. On arrival, scan the room, then each box. A box marked "open first" rises to the top of the list.</p></div>
+<div><h3>Hackerspace store</h3><p>The job is "may I take this, and who has it?". Members borrow with one scan. Expensive kit asks a keeper first. Broken things turn into a repair task where people will see it.</p></div>
+<div><h3>Event crates</h3><p>The job is "did everything come back?". Each crate has a packing list. It is checked at home, on the truck, on site and on return, and the return check lists only what is missing and who had it last.</p></div>
+</div></div></section>
+<section class="band alt"><div class="in"><h2>Six interface rules</h2><div class="g3">
+<div><h3>Scan the place, then the boxes</h3><p>One scan sets the shelf or truck; every following scan puts a box there. No forms, and it works with gloves on.</p></div>
+<div><h3>A useful box needs only a photo</h3><p>Item lists rot because entering them is boring. A code, a place and one photo is a complete record. Details can come later.</p></div>
+<div><h3>Read the code aloud</h3><p>Each label has a short code such as K7M4 in large type. It works across a hall, by radio, and when the QR code is scuffed. No 0/O or 1/I.</p></div>
+<div><h3>Show the last known truth</h3><p>"Shelf B2, seen 3 weeks ago by Mika" is more honest than "Shelf B2". Every scan refreshes it.</p></div>
+<div><h3>Undo instead of "are you sure?"</h3><p>Every change is recorded and reversible, so people act quickly and nobody fears breaking the list.</p></div>
+<div><h3>Work without network</h3><p>Cellars and halls have none. Scans queue on the phone with their time and sync later. If two people moved the same box, the later scan wins and both stay in the history.</p></div>
+</div></div></section>
+
+<section class="band" id="compare"><div class="in"><h2>Shelf and Rentman do events best. I found none that uses chat for access.</h2>
+<p>Read from official pages and, where the code is public, from the source on 30 December 2026. "Not found" means I did not find it there, which is weaker than "does not exist".</p>
+<table class="stack" id="cmp"><thead><tr><th>Tool</th><th>Box in box</th><th>QR labels</th><th>Lending</th><th>Event booking</th><th>Access rights</th><th>Take from it</th></tr></thead><tbody></tbody></table>
+<p style="margin-top:18px"><b>Offline and photo recognition.</b> Sortly advertises offline use; Grocy says plainly that it has none. I found no official claim of recognising items from photos in any tool here. Reviews of Sortly contradict each other on this. Newer home apps such as Vorby and Manifest advertise it, but I only have their own marketing for that.</p>
+<p><b>Why not just install one?</b> If you only need home storage, use Homebox today. If you only need lending and bookings, use Shelf. Building is justified by the combination: chat as interface and access list, boxes shared across organisations, and events. Homebox can send notifications outwards, but I found no two-way chat control.</p>
+</div></section>
+
+<section class="band alt" id="rights"><div class="in"><h2>If you are in the room, you have access</h2>
+<p>Crews already manage who is in which Matrix room. Kiste reads membership and power level instead of keeping a second user list. A storage area belongs to one room, and an organisation is a space holding several such rooms.</p>
+<table class="stack"><thead><tr><th>Who</th><th>Matrix basis</th><th>May do</th></tr></thead><tbody>
+<tr><td><b>Finder</b></td><td>Not in the room; scanned a label</td><td>Sees the owner's name and a "found this" button. Never contents or location.</td></tr>
+<tr><td><b>Member</b></td><td>In the room, level 0</td><td>Search, see contents, move boxes, borrow and return ordinary items</td></tr>
+<tr><td><b>Keeper</b></td><td>Level 50</td><td>Add and edit boxes, print labels, approve loans of protected items, run packing lists</td></tr>
+<tr><td><b>Admin</b></td><td>Level 100</td><td>Delete, connect other systems, set which level each action needs</td></tr></tbody></table>
+<div class="g3" style="margin-top:26px">
+<div><h3>Private box</h3><p>A member's own box on a shared shelf. Others see that it exists and whose it is, so it can be moved, but not what is inside.</p></div>
+<div><h3>Protected item</h3><p>The oscilloscope or the radio set. Borrowing posts a request in the room and a keeper approves it with a reaction or a button.</p></div>
+<div><h3>Guest crew</h3><p>For an event, share selected boxes with a second room until a set date. Access ends by itself. No accounts to clean up.</p></div>
+</div></div></section>
+
+<section class="band" id="matrix"><div class="in"><h2>One service, with a front end for each Matrix client</h2>
+<div class="steps"><div><b>Label</b>An ordinary web link, so any phone camera opens it</div><div><b>Screen</b>Web app as a widget, or a native ChatCraft view</div><div><b>Service and bot</b>In Rust, holds the database, checks rights</div><div><b>Room</b>Membership, commands, readable history</div></div>
+<div class="g2"><div><h3>Clients differ more than expected</h3>
+<table class="stack"><thead><tr><th>Client</th><th>What works</th></tr></thead><tbody>
+<tr><td><b>Element Web</b></td><td>Full widget. Its current source gives widget frames camera access and allows full screen.</td></tr>
+<tr><td><b>Element X</b></td><td>No widgets as of October 2026. Bot commands work, and labels and bot links open the same web app in the browser.</td></tr>
+<tr><td><b>ChatCraft</b></td><td>It is pure egui with no web view, so a web widget cannot run inside it. It needs its own inventory screen, plus <code>/kiste</code> next to the existing slash commands. Camera scanning would be new work.</td></tr></tbody></table></div>
+<div><h3>Keep the inventory out of room state</h3>
+<p>Storing each box as a Matrix state event looks elegant, but I recommend against it. State events are not encrypted, even in encrypted rooms, so the homeserver could read where valuable things are. Events are capped at 65,536 bytes, and thousands of boxes would burden every member's client.</p>
+<p>So the database is the source of truth and the room receives short messages such as "Mika moved K7M4 to Truck 1". The widget proves who you are through Matrix OpenID, a merged proposal.</p>
+<p>Structured bot commands (MSC4391) are still in review and Element does not read them yet, so plain <code>!kiste</code> text must always work. ChatCraft can show the structured version as real menus.</p></div></div></div></section>
+
+<section class="band alt" id="photo"><div class="in"><h2>Photos suggest, people confirm</h2><div class="g3">
+<div><h3>First: read what is printed</h3><p>QR codes, barcodes, serial numbers and handwriting on the box. Reliable, cheap, and can run on the phone.</p></div>
+<div><h3>Then: list the contents</h3><p>Photograph the open box and get a draft list. Each line is accepted or dropped by a person. Tangled cables will be miscounted, so counts always need a look.</p></div>
+<div><h3>Later: "which box is this from?"</h3><p>Hold up a stray power supply and see similar known items. It suits return day and lost property, and needs a stock of photos first.</p></div>
+</div><p style="margin-top:20px">Photos of storage rooms are sensitive. Recognition should run on hardware the group controls, be switched on per room, and stay off for private boxes. Location data is stripped from pictures on upload.</p></div></section>
+
+<section class="band" id="hook"><div class="in"><h2>c-base can be connected directly. CCC is several systems.</h2>
+<p>I checked public code and pages, not the internal networks. I found no public hardware inventory at either; ask the people who run the storage before assuming there is none.</p>
+<table class="stack"><thead><tr><th>System</th><th>What exists</th><th>How Kiste uses it</th></tr></thead><tbody>
+<tr><td><b>c-base login</b></td><td>OAuth2 identity provider. c-beam already accepts its signed tokens.</td><td>Link a Matrix ID to a crew account once; keep crew-only stores crew-only.</td></tr>
+<tr><td><b>CBAG3 artefact guide</b></td><td>Web guide with QR markers on artefacts. A <code>qrCode</code> field is still on its to-do list. Last commit 2022, MIT licence.</td><td>Link to an artefact, never copy it. Let existing markers be scanned in Kiste too.</td></tr>
+<tr><td><b>c-beam</b></td><td>JSON-RPC with <code>artefact_list</code>, <code>add_mission</code> and MQTT, reachable only on the internal network. Active in November 2026.</td><td>Broken item becomes a mission. Announce loans and returns over MQTT. The connector must run inside c-base.</td></tr>
+<tr><td><b>Member tags</b></td><td>c-beam looks up RFID tags in the crew directory.</td><td>Borrowing terminal by the shelf: tap tag, scan box, done.</td></tr>
+<tr><td><b>C3LF system 3</b></td><td>CCC lost and found. REST API with events, boxes and photographed items, token login, rights per event. Very active this week during 40C3.</td><td>Read box and item records per event, and offer "is this ours?" matching for lost crew kit. Its boxes are flat, so nesting stays in Kiste.</td></tr>
+<tr><td><b>c3loc</b></td><td>Event logistics team. Requests go through a mail-based ticket system.</td><td>Export crate and pallet lists they can use. No API found.</td></tr>
+<tr><td><b>Engelsystem</b></td><td>Volunteer shifts. Can use external OpenID Connect logins.</td><td>Later: give the angels on a teardown shift temporary access. No API confirmed.</td></tr></tbody></table>
+<div class="g2" style="margin-top:24px"><div><h3>Two things to respect</h3><p>I found no licence file in the C3LF repository, so talk to its API but ask before reusing code. Engelsystem states that it accepts no contributions made with AI assistance, so connect from outside and send no patches from this project.</p></div>
+<div><h3>A shared format is worth more than connectors</h3><p>A small open export of boxes, items and packing lists would let c-base, an Erfa and an event crew hand crates to each other while each runs its own server.</p></div></div></div></section>
+
+<section class="band alt" id="plan"><div class="in"><h2>Build the packing loop first</h2>
+<div class="steps"><div><b>1. Boxes that can be found</b>Service, bot, web app, labels, search, move, roles from the room. Test with one real Umzug.</div><div><b>2. Lending and events</b>Loans, approvals, packing lists, return check, offline queue. Test with one crate set at c-base.</div><div><b>3. Connections</b>c-base login, missions, CBAG3 links, C3LF reading, ChatCraft screen.</div><div><b>4. Recognition</b>Draft lists from photos, then "which box is this from?"</div></div>
+<div class="g2"><div><h3>How to tell it works</h3><ul><li>A new person labels and files a box in under a minute.</li><li>Someone who did not pack finds an item in under 15 seconds.</li><li>After an event, every missing item has a last holder.</li><li>After three months, 9 of 10 random boxes are where the list says.</li></ul><p>These are proposed targets, not measurements.</p></div>
+<div><h3>What could sink it</h3><ul><li><b>Nobody keeps it up to date.</b> Hence photo-only boxes and scan-to-place.</li><li><b>The connection to one server.</b> Labels must open even if the domain moves, so the code is printed as well.</li><li><b>Naming and shaming.</b> A public list of late borrowers will be avoided. Reminders go by direct message first.</li><li><b>Loan history is personal data.</b> Delete names after a set time.</li></ul></div></div></div></section>
+
+<section class="band" id="ask"><div class="in"><h2>Decisions I need from you</h2><div class="g3">
+<div class="q"><h3>Who is first?</h3><p>I suggest your own boxes, then one c-base crate set. It proves the basics before asking a crew to change habits.</p></div>
+<div class="q"><h3>Web app or ChatCraft first?</h3><p>I suggest the web app. It serves Element, phones and labels at once. ChatCraft follows as the native client.</p></div>
+<div class="q"><h3>Who can we talk to?</h3><p>Names at c-base for storage and login, and at C3LF for API access. Those conversations could change this plan.</p></div>
+</div></div></section>
+<section class="band alt" id="src"><div class="in"><h2>Sources</h2>
+<p>Tools: <a href="https://github.com/sysadminsmedia/homebox">Homebox source</a>, <a href="https://www.shelf.nu/features">Shelf features</a>, <a href="https://github.com/Shelf-nu/shelf.nu">Shelf source</a>, <a href="https://snipeitapp.com/features">Snipe-IT</a>, <a href="https://docs.inventree.org/en/stable/">InvenTree</a>, <a href="https://docs.part-db.de/">Part-DB</a>, <a href="https://www.sortly.com/features/">Sortly features</a>, <a href="https://www.sortly.com/pricing/">Sortly prices</a>, <a href="https://rentman.io/pricing">Rentman</a>, <a href="https://grocy.info/">Grocy</a>, <a href="https://vorby.com/blog/best-home-inventory-app">Vorby</a>, <a href="https://manifestme.me/blog/best-home-inventory-apps">Manifest</a>.</p>
+<p>Matrix: <a href="https://github.com/element-hq/element-web">Element Web source</a>, <a href="https://github.com/element-hq/element-meta/issues/1915">Element X feature status</a>, <a href="https://github.com/matrix-org/matrix-spec-proposals/pull/1960">MSC1960</a>, <a href="https://github.com/matrix-org/matrix-spec-proposals/pull/2762">MSC2762</a>, <a href="https://github.com/matrix-org/matrix-spec-proposals/pull/4391">MSC4391</a>, <a href="https://github.com/matrix-org/matrix-spec-proposals/pull/4362">MSC4362 on encrypted state</a>, <a href="https://spec.matrix.org/latest/client-server-api/#size-limits">event size limit</a>.</p>
+<p>c-base and CCC: <a href="https://github.com/c-base/c-beam">c-beam</a>, <a href="https://github.com/c-base/cbag3">CBAG3</a>, <a href="https://wiki.c-base.org/dokuwiki/projects:mqtt">c-base MQTT</a>, <a href="https://git.hannover.ccc.de/c3lf/c3lf-system-3">C3LF system 3</a>, <a href="https://c3loc.de/">c3loc</a>, <a href="https://engelsystem.de/">Engelsystem</a>, <a href="https://github.com/engelsystem/engelsystem/blob/main/README.md">Engelsystem contribution rules</a>.</p>
+</div></section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const CMP=[
+['Homebox','AGPL, self-hosted','y|Yes','y|Yes','n|Not found','n|Not found','User or owner per group','Scanner that shows box contents over the live camera picture'],
+['Shelf','AGPL, or hosted from $0','y|Nested places, flat kits','y|Yes','y|Yes','y|Yes, Team plan if hosted','Five roles','Partial return: "three of five came back"'],
+['Snipe-IT','AGPL, self-hosted','y|Nested places','y|Yes','y|Yes','Reserve for a date','Fine-grained groups','Borrower accepts the terms on checkout'],
+['InvenTree','MIT, self-hosted','y|Nested places','y|Yes','n|Not found','n|Not found','Role-based','Label templates written in HTML'],
+['Part-DB','AGPL, self-hosted','n|Not found','Labels, type not stated','n|Not found','n|Not found','Fine-grained groups','Change log that can restore older versions'],
+['Sortly','Commercial, free to 100 items','Folders','y|Yes','y|Yes','n|Not found','Roles on Premium','Works offline'],
+['Rentman','Commercial, from €14 per power user','Flight cases','y|Yes','y|Yes','y|Yes','Configurable roles','Case marked complete, incomplete or with extras'],
+['C3LF system 3','No licence file found','No, flat boxes','n|Not found for boxes','No, returns to owners','Items belong to events','Rights per event','Placement as history, never overwritten']];
+document.querySelector('#cmp tbody').innerHTML=CMP.map(([a,l,...r])=>`<tr><td><b>${a}</b><br><span class="n">${l}</span></td>${r.map(c=>{const[k,t]=c.includes('|')?c.split('|'):['',c];return`<td><span class="${k}">${t}</span></td>`}).join('')}</tr>`).join('');
+document.querySelectorAll('.stack').forEach(t=>{const h=[...t.rows[0].cells].map(c=>c.textContent);[...t.tBodies[0].rows].forEach(r=>[...r.cells].forEach((c,i)=>c.dataset.l=h[i]))});
+
+const ROLES=['Finder, not in the room','Member','Keeper','Admin'];
+const I=(n,o={})=>({n,...o});
+const seed=()=>({space:0,role:2,tab:'Find',box:null,here:null,q:'',draft:null,logs:[[],[],[]],undo:null,spaces:[
+{name:'Umzug Weserstraße',room:'#umzug',event:'Moving day',places:['Old flat','Van','New kitchen','New cellar'],boxes:[
+{c:'K7M4',n:'Kitchen, open first',p:'Old flat',pack:1,i:[I('Kettle'),I('Coffee filter'),I('4 mugs'),I('Can opener')]},
+{c:'R3XT',n:'Cables and router',p:'Old flat',pack:1,i:[I('Router'),I('HDMI cable'),I('Power strip')]},
+{c:'W9HB',n:'Winter clothes',p:'New cellar',i:[I('Ski jacket'),I('Wool blankets')]},
+{c:'D4PA',n:'Documents',p:'Old flat',pack:1,priv:'Alex',i:[I('Passports'),I('Lease')]}]},
+{name:'c-base store (sample)',room:'#storage',event:'Workshop weekend',places:['Shelf A1','Shelf B2','Workshop','Truck 1'],boxes:[
+{c:'H2QF',n:'Stage sound',p:'Shelf B2',pack:1,i:[I('Mixing desk',{prot:1}),I('2 microphones'),I('XLR cables, 10'),I('Stage box')]},
+{c:'V8NC',n:'Video crate',p:'Shelf B2',pack:1,i:[I('Projector',{prot:1}),I('HDMI cable 10 m'),I('SDI converter',{by:'Mika'})]},
+{c:'T6LE',n:'Soldering set',p:'Workshop',i:[I('3 soldering irons'),I('Solder reel'),I('Multimeter')]},
+{c:'P5YS',n:'Private box',p:'Shelf A1',priv:'Robin',i:[I('Synth modules')]}]},
+{name:'Congress crew (sample)',room:'#crew-logistics',event:'Winter congress',places:['Home base','Truck 1','Hall, crew room','Hall, stage'],boxes:[
+{c:'N4GD',n:'Network crate',p:'Home base',pack:1,i:[I('2 switches',{prot:1}),I('Patch cables, 30'),I('Fibre reel')]},
+{c:'E7RK',n:'Power crate',p:'Home base',pack:1,i:[I('CEE adapter'),I('Cable reel 25 m'),I('Gaffer tape, 6')]},
+{c:'S9LA',n:'Signs and lights',p:'Truck 1',pack:1,i:[I('LED strips'),I('Banner'),I('Clamps, 12')]},
+{c:'F3TM',n:'First aid',p:'Hall, crew room',pack:1,i:[I('First aid kit'),I('Blanket')]}]}]});
+let S=seed();const me='You';
+const sp=()=>S.spaces[S.space],box=c=>sp().boxes.find(b=>b.c===String(c).toUpperCase()),log=()=>S.logs[S.space];
+const need={see:1,move:1,take:1,edit:2,pack:1},can=a=>S.role>=need[a];
+const hid=b=>S.role<1||(b.priv&&S.role<3);
+const say=(t,bot=1)=>{log().push([bot,t]);if(log().length>60)log().shift()};
+const save=()=>{S.undo=JSON.stringify(S.spaces)};
+const no=a=>`Not allowed. ${a==='edit'?'Only keepers and admins can do that.':'You need to be in the room.'}`;
+function move(b,p){if(!can('move'))return say(no('move'));save();b.p=p;b.seen=1;say(`${me} moved ${b.c} (${b.priv?'private box':b.n}) to ${p}.`)}
+function take(b,i){if(!can('take'))return say(no('take'));if(i.prot&&S.role<2)return say(`${i.n} is protected. Request sent: a keeper has to approve it.`);save();i.by=me;say(`${me} took ${i.n} from ${b.c}.`)}
+function back(b,i){if(!can('take'))return say(no('take'));if(i.by!==me&&S.role<2)return say(`${i.by} has this item. They or a keeper can return it.`);save();const w=i.by;delete i.by;say(`${i.n} is back in ${b.c}${w!==me?' (was with '+w+')':''}.`)}
+function find(q){q=q.toLowerCase();const r=[];sp().boxes.forEach(b=>{if(!hid(b))b.i.forEach(i=>i.n.toLowerCase().includes(q)&&r.push([b,i]));if((b.c+' '+(hid(b)?'':b.n)).toLowerCase().includes(q))r.push([b,null])});return r}
+function cmd(t){say(t,0);const a=t.replace(/^[!/]kiste\s*/i,'').trim(),m=a.match(/^(\w+)\s*(.*)$/s)||[],v=(m[1]||'').toLowerCase(),r=m[2]||'';
+ if(!/^[!/]kiste\b/i.test(t))return;
+ if(S.role<1)return say('You are not in this room, so I cannot answer. If you found a box, scan its label to reach the owner.');
+ if(v==='find'&&r){const f=find(r);return say(f.length?f.map(([b,i])=>`${i?i.n:b.n}: box ${b.c}, ${b.p}${i&&i.by?', taken by '+i.by:''}`).join('\n'):`Nothing called "${r}". Try a shorter word.`)}
+ if(v==='box'){const b=box(r);if(!b)return say(`No box ${r}.`);S.box=b.c;S.tab='Find';return say(hid(b)?`${b.c}: private box of ${b.priv}, ${b.p}.`:`${b.c}, ${b.n}, ${b.p}\n${b.i.map(i=>i.n+(i.by?' (with '+i.by+')':'')).join(', ')}`)}
+ if(v==='move'){const[,c,p]=r.match(/^(\S+)\s+(?:to\s+)?(.+)$/)||[],b=c&&box(c),pl=p&&sp().places.find(x=>x.toLowerCase()===p.toLowerCase());return b&&pl?move(b,pl):say(`Write: !kiste move ${sp().boxes[0].c} to ${sp().places[1]}\nPlaces: ${sp().places.join(', ')}`)}
+ if((v==='take'||v==='return')&&r){const f=find(r).filter(x=>x[1]&&(v==='take')===!x[1].by);if(!f.length)return say(`Nothing to ${v} called "${r}".`);if(f.length>1)return say('Which one?\n'+f.map(([b,i])=>`${i.n} in ${b.c}`).join('\n'));return v==='take'?take(...f[0]):back(...f[0])}
+ if(v==='missing'){const f=sp().boxes.filter(b=>!hid(b)).flatMap(b=>b.i.filter(i=>i.by).map(i=>`${i.n}, from ${b.c}: with ${i.by}`));return say(f.join('\n')||'Everything is in its box.')}
+ if(v==='undo')return undo();
+ say('I know: find, box, move, take, return, missing, undo.')}
+function undo(){if(!S.undo)return;S.spaces=JSON.parse(S.undo);S.undo=null;say(`${me} undid the last change.`)}
+const crate=(b,on)=>`<button class="crate ${S.space?'':'card'} ${on?'on':''}" data-a="scan" data-v="${b.c}" aria-label="Scan box ${b.c}"><span class="code">${b.c}</span></button>`;
+const V={
+Find(){const b=S.box&&box(S.box);
+ if(S.role<1){const x=b||sp().boxes[0];return`<h3>You found box ${x.c}</h3><p>It belongs to ${esc(sp().name)}. Contents and location are visible to members only.</p><button class="go" data-a="found" data-v="${x.c}">Tell the owner I found it</button>`}
+ if(b){const h=hid(b);return`<button data-a="open" data-v="">All boxes</button><h3 style="margin-top:14px"><span class="code">${b.c}</span> ${h?'Private box':esc(b.n)}</h3><p class="dim">${b.p}, ${b.seen?'seen just now by you':'seen 3 weeks ago'}${b.priv?'. Owner: '+b.priv:''}</p>
+ ${h?`<p>Only ${b.priv} and admins see what is inside. You can still move it.</p>`:b.i.map((i,k)=>`<div class="item"><span>${esc(i.n)}${i.prot?'<small class="dim">Protected, needs a keeper</small>':''}${i.by?`<small class="warn" style="display:block">With ${i.by}</small>`:''}</span><button data-a="${i.by?'back':'take'}" data-v="${k}">${i.by?'Return':i.prot&&S.role<2?'Ask':'Take'}</button></div>`).join('')}
+ <label class="dim" for="mv" style="margin-top:14px">Move to<select id="mv"><option>${b.p}</option>${sp().places.filter(p=>p!==b.p).map(p=>`<option>${p}</option>`).join('')}</select></label>
+ ${h?'':S.draft?`<h3 style="margin-top:16px">Photo suggestions</h3>${S.draft.map((d,k)=>`<div class="item"><span>${d[0]}<small class="dim">${d[1]}</small></span><button data-a="acc" data-v="${k}">Add</button><button data-a="drop" data-v="${k}">Drop</button></div>`).join('')}`:`<div class="act"><button data-a="photo" ${can('edit')?'':'disabled'}>Add items from photo</button></div>${can('edit')?'':'<p class="dim">Keepers can edit contents.</p>'}`}`}
+ return`<input id="q" type="search" placeholder="Search items, boxes or codes" aria-label="Search" value="${esc(S.q)}"><div id="res" style="margin-top:12px">${res()}</div>`},
+Scan(){return S.role<1?V.Find():`<p>${S.here?`Placing boxes in <b>${S.here}</b>. Tap each box to scan it.`:'Tap a place sign first, then every box you put there.'}</p><div class="shelf">${sp().places.map(p=>`<button data-a="here" data-v="${p}" class="${S.here===p?'go':''}">${p}</button><div class="tier">${sp().boxes.filter(b=>b.p===p).map(b=>crate(b,S.here===p&&b.seen)).join('')||'<span class="dim" style="padding:12px 0">Empty</span>'}</div>`).join('')}</div>${S.here?'<div class="act"><button data-a="here" data-v="">Done</button></div>':''}`},
+Pack(){if(S.role<1)return V.Find();const bs=sp().boxes.filter(b=>b.pack),ok=bs.filter(b=>b.ok).length,miss=bs.flatMap(b=>hid(b)?[]:b.i.filter(i=>i.by).map(i=>[b,i]));
+ return`<h3>${sp().event}</h3><p style="margin:0">${ok} of ${bs.length} boxes checked</p><div class="bar"><i style="width:${ok/bs.length*100}%"></i></div>${miss.map(([b,i])=>`<p class="warn">Missing from ${b.c}: ${esc(i.n)}, with ${i.by}</p>`).join('')}${bs.map(b=>`<div class="item"><span class="code" style="flex:none">${b.c}</span><span>${hid(b)?'Private box':esc(b.n)}<small class="dim">${b.p}</small></span><button data-a="ok" data-v="${b.c}" aria-pressed="${!!b.ok}">${b.ok?'Checked':'Check'}</button></div>`).join('')}<label class="dim" for="to" style="margin-top:14px">Checked boxes go to<select id="to">${sp().places.map(p=>`<option ${p===(S.to||sp().places.at(-1))?'selected':''}>${p}</option>`).join('')}</select></label><div class="act"><button class="go" data-a="load">Send checked boxes</button></div>`},
+Labels(){if(S.role<2)return'<p>Keepers and admins print labels.</p>';return`<p>Outsiders who scan a label see only the owner and a "found this" button.</p><div class="labels">${sp().boxes.map(b=>`<div class="label">${qr('https://kiste.example/'+b.c)}<div><strong>${b.c}</strong><small>${esc(sp().name.replace(' (sample)',''))}<br>${b.priv?'Private, '+b.priv:esc(b.n)}</small></div></div>`).join('')}</div>`}};
+function qr(t){if(!self.qrcode)return'';const q=qrcode(0,'M');q.addData(t);q.make();return q.createSvgTag({cellSize:3,margin:0,scalable:true})}
+function res(){if(!S.q)return sp().boxes.map(b=>`<button class="row" data-a="open" data-v="${b.c}"><span class="code" style="flex:none">${b.c}</span><span>${hid(b)?'Private box of '+b.priv:esc(b.n)}<small>${b.p}</small></span></button>`).join('');
+ return find(S.q).map(([b,i])=>`<button class="row" data-a="open" data-v="${b.c}"><span class="code" style="flex:none">${b.c}</span><span>${esc(i?i.n:hid(b)?'Private box':b.n)}<small>${b.p}${i&&i.by?', taken by '+i.by:''}</small></span></button>`).join('')||'<p>No match. Try a shorter word.</p>'}
+const A={open(v){S.box=v||null;S.draft=null},found(v){say(`Someone outside the room found box ${v} and wants to return it.`)},
+take(v){const b=box(S.box);take(b,b.i[v])},back(v){const b=box(S.box);back(b,b.i[v])},
+photo(){S.draft=[['USB-C charger','Clear match'],['Cable, black','Unsure: HDMI or DisplayPort']]},
+acc(v){save();const d=S.draft.splice(v,1)[0];box(S.box).i.push(I(d[0]));say(`${me} added ${d[0]} to ${S.box} from a photo.`);if(!S.draft.length)S.draft=null},
+drop(v){S.draft.splice(v,1);if(!S.draft.length)S.draft=null},
+here(v){S.here=v||null},scan(v){const b=box(v);if(S.here){if(b.p!==S.here)move(b,S.here);b.seen=1}else{S.box=v;S.tab='Find'}},
+ok(v){const b=box(v);save();b.ok=!b.ok},
+load(){const bs=sp().boxes.filter(b=>b.pack),to=$('to').value,go=bs.filter(b=>b.ok);if(!go.length)return say('Check at least one box first.');save();go.forEach(b=>{b.p=to;b.ok=false;b.seen=1});say(`${me} sent ${go.map(b=>b.c).join(', ')} to ${to}.`)}};
+function draw(){
+ $('space').innerHTML=S.spaces.map((s,i)=>`<option value="${i}">${s.name}</option>`).join('');$('space').value=S.space;
+ $('role').innerHTML=ROLES.map((r,i)=>`<option value="${i}">${r}</option>`).join('');$('role').value=S.role;
+ $('room').textContent=sp().room;$('ttl').textContent=sp().name;$('undo').disabled=!S.undo||S.role<1;
+ $('log').innerHTML=log().map(([b,t])=>`<div class="m ${b?'bot':''}"><b>${b?'Kiste bot':'You'}</b><div>${esc(t)}</div></div>`).join('');$('log').scrollTop=1e6;
+ const c=sp().boxes[0].c;$('chips').innerHTML=['find cable','missing',`box ${c}`,`move ${c} to ${sp().places[1]}`].map(x=>`<button data-c="!kiste ${x}">${x}</button>`).join('');
+ $('tabs').innerHTML=Object.keys(V).map(t=>`<button data-t="${t}" aria-pressed="${S.tab===t}">${t}</button>`).join('');
+ $('view').innerHTML=V[S.tab]()}
+function start(d){if(d&&d.spaces)S=d;else for(let i=0;i<3;i++){S.space=i;say('Hello. Ask me where something is, or open the widget.');if(i===1){say('!kiste find hdmi',0);const f=find('hdmi')[0];say(`${f[1].n}: box ${f[0].c}, ${f[0].p}`)}}if(!d||!d.spaces)S.space=1;draw()}
+$('space').onchange=e=>{Object.assign(S,{space:+e.target.value,box:null,here:null,to:null,q:'',draft:null,undo:null});draw()};
+$('role').onchange=e=>{S.role=+e.target.value;S.draft=null;draw()};
+$('tabs').onclick=e=>{const t=e.target.dataset.t;if(t){S.tab=t;S.box=null;S.draft=null;draw()}};
+$('view').onclick=e=>{const b=e.target.closest('[data-a]');if(b){const y=$('view').scrollTop;A[b.dataset.a](b.dataset.v);draw();$('view').scrollTop=b.dataset.a==='open'?0:y}};
+$('view').oninput=e=>{if(e.target.id==='q'){S.q=e.target.value;$('res').innerHTML=res()}};
+$('view').onchange=e=>{if(e.target.id==='to')S.to=e.target.value;if(e.target.id==='mv'){move(box(S.box),e.target.value);draw()}};
+$('undo').onclick=()=>{undo();draw()};
+$('chips').onclick=e=>{if(e.target.dataset.c){cmd(e.target.dataset.c);draw()}};
+$('f').onsubmit=e=>{e.preventDefault();const t=$('msg').value.trim();if(t){cmd(t);$('msg').value='';draw()}};
+const h=self.claude&&self.claude.hot;if(h&&h.snapshot)h.snapshot(()=>S);h&&h.ready?h.ready(start):start(h&&h.data);
+}</script></body></html>
