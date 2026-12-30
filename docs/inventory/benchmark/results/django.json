@@ -1,0 +1,49 @@
+{
+ "search": {
+  "hdmi": {
+   "ms": 454.16,
+   "p95": 458.21,
+   "crates": 256
+  },
+  "Lötkolben": {
+   "ms": 502.17,
+   "p95": 506.64,
+   "crates": 253
+  },
+  "Kamera schwarz": {
+   "ms": 427.72,
+   "p95": 429.27,
+   "crates": 14
+  },
+  "Sommerfest": {
+   "ms": 714.47,
+   "p95": 721.52,
+   "crates": 336
+  },
+  "transport": {
+   "ms": 726.96,
+   "p95": 752.05,
+   "crates": 500
+  },
+  "kabel": {
+   "ms": 513.07,
+   "p95": 518.55,
+   "crates": 446
+  },
+  "00FF": {
+   "ms": 405.3,
+   "p95": 406.63,
+   "crates": 1
+  },
+  "gibtesnicht": {
+   "ms": 213.75,
+   "p95": 214.85,
+   "crates": 0
+  }
+ },
+ "list_ms": 33.67,
+ "detail_ms": 13.17,
+ "previews": 98,
+ "previews_ms": 126.2,
+ "photo_ms": 2.96
+}

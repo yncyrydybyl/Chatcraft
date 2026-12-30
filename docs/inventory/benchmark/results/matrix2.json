@@ -1,0 +1,59 @@
+{
+ "bob_caught_up_ms": 264.27,
+ "build_index_ms": 10.37,
+ "change_to_other_server_ms": 85.24,
+ "first_open_ms": 56.51,
+ "index_text_kb": 425,
+ "open_again_ms": 48.84,
+ "photo_first_ms": 9.75,
+ "photo_mb": 466,
+ "previews": 100,
+ "previews_again_ms": 14.92,
+ "previews_first_ms": 294.17,
+ "publish_ms": 74.76,
+ "search": {
+  "00FF": {
+   "crates": 1,
+   "ms": 0.019023,
+   "p95": 0.028795
+  },
+  "Kamera schwarz": {
+   "crates": 14,
+   "ms": 0.014676,
+   "p95": 0.015258
+  },
+  "Lötkolben": {
+   "crates": 253,
+   "ms": 0.013251,
+   "p95": 0.013504
+  },
+  "Sommerfest": {
+   "crates": 336,
+   "ms": 0.009317,
+   "p95": 0.009636
+  },
+  "gibtesnicht": {
+   "crates": 0,
+   "ms": 0.015134,
+   "p95": 0.015219
+  },
+  "hdmi": {
+   "crates": 256,
+   "ms": 0.012622999999999999,
+   "p95": 0.012853
+  },
+  "kabel": {
+   "crates": 446,
+   "ms": 0.010077000000000001,
+   "p95": 0.020954
+  },
+  "transport": {
+   "crates": 500,
+   "ms": 0.006607,
+   "p95": 0.006849
+  }
+ },
+ "send_change_ms": 13.806400000000002,
+ "snapshot_kb": 739,
+ "upload_photos_ms": 4240.4
+}

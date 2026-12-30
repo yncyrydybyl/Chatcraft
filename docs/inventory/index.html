@@ -122,7 +122,8 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;v
 <p>Structured bot commands (MSC4391) are still in review and Element does not read them yet, so plain <code>!kiste</code> text must always work. ChatCraft can show the structured version as real menus.</p></div></div>
 <h3 style="margin-top:28px">Alternative: no database, everything end-to-end encrypted</h3>
 <p>If no server may read the inventory, the room can hold all of it. Changes are small encrypted events. Now and then a client uploads the full inventory as one encrypted file, which avoids the event size limit. Each device decrypts it and searches locally.</p>
-<p>In a test with 5,000 crates and 50,000 items, the file was 1.2 MB, loading and indexing took about 0.13 seconds on a cloud machine, and a search under 2 milliseconds. It has not run against a homeserver yet.</p>
+<p>In a test with 5,000 crates and 50,000 items, the file was 1.2 MB, loading and indexing took about 0.13 seconds on a cloud machine, and a search under 2 milliseconds.</p>
+<p><b>Measured with ChatCraft on two connected Matrix servers:</b> 500 crates, 10,000 items and 1,000 photos. The first opening took 57 milliseconds and a search far below 1 millisecond. The unmodified crates app needed 0.2 to 0.7 seconds per search for the same results, which one rewritten query could bring down to a few milliseconds. All on one machine, without internet delay.</p>
 <p>The price: roles are enforced by clients, not the server; private boxes need their own room; and losing all keys loses the inventory. It suits personal boxes and new federated groups. For c-base, crates remains the start.</p></div></section>
 
 <section class="band alt" id="photo"><div class="in"><h2>Photos suggest, people confirm</h2><div class="g3">

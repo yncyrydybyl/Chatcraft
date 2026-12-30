@@ -5,10 +5,12 @@
 //! * [`store`] – the UI-side state machine fed by events.
 //! * [`markdown`] – chat-flavoured Markdown to styled spans.
 //! * [`slash`] – `/commands` typed in the composer.
+//! * [`inventory`] – boxes and items kept in an encrypted room.
 //! * [`demo`] – an offline backend with a simulated community.
 
 pub mod demo;
 pub mod emoji;
+pub mod inventory;
 pub mod markdown;
 pub mod model;
 pub mod protocol;

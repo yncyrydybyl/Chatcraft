@@ -16,6 +16,7 @@
 #![recursion_limit = "256"]
 
 pub mod convert;
+pub mod inventory;
 mod rooms;
 
 use std::collections::{HashMap, HashSet};

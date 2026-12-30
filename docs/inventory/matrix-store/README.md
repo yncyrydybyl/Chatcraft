@@ -37,6 +37,7 @@ One room per storage area. Photos are separate encrypted attachments, loaded onl
 
 - **The server cannot enforce roles.** It sees only "encrypted event". Clients must ignore changes the sender was not allowed to make. The test covers the rule itself; which power level counts when roles have since changed is still open.
 - **A snapshot has to be trusted.** Accept it only from keepers. Members who hold the full log can recompute and compare.
+- **Unencrypted events are ignored,** because the server could insert them under anyone's name.
 - **No secrets inside a room.** Private boxes need their own room.
 - **Removed members keep what they already downloaded.**
 - **The server still sees** who is in the room, who writes and when.
@@ -45,6 +46,6 @@ One room per storage area. Photos are separate encrypted attachments, loaded onl
 - **Homeservers may delete old media,** so snapshots must be renewed even without changes.
 - **A bot needs its own device and keys,** and then sees everything in the room. It is optional.
 
-## Not proven yet
+## Status
 
-Nothing here has run against a homeserver. Next: the same store in Rust in `chatcraft-core`, sent through `chatcraft-matrix`, tested with two users on two federated servers.
+The same store now exists in Rust (`chatcraft-core::inventory`, `chatcraft-matrix::inventory`) and has run between two federated Synapse servers with 500 crates and 1,000 photos: see [the benchmark](../benchmark/README.md). There is no screen for it in ChatCraft yet. Automatic snapshots, members who join later, and key recovery are not built.
