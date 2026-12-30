@@ -1,0 +1,111 @@
+# Pakete und Codesuche: wer Matrix nutzt
+
+Stand: 30. Dezember 2026. **Über Abhängigkeiten in Paketregistern fanden sich 25 Projekte plus drei Kleinprojekte mit eigenen Event- oder Raumtypen, die nicht auf unserer Liste stehen.** Sieben davon setzen eigene Raumtypen: Boxel, Hypha, Dirextalk, der TIM-Referenzclient, ODIN, Hacker Town und Twalk. Die Paketregister waren ergiebiger als die Codesuche.
+
+## Vorgehen
+
+1. Abgleichliste: die Repository-Links der matrix.org-Ökosystemseiten plus die sechs Zusatzprojekte aus `discover.py`, zusammen 206 Adressen.
+2. Abhängige Pakete und Repositories über ecosyste.ms, crates.io, pub.dev und pkg.go.dev geholt.
+3. Kandidaten nach Namen und Kurzbeschreibung von Hand ausgewählt, bevorzugt keine reinen Chat-Clients, Bots oder Kopien.
+4. Rund 60 Pakete aus den Registern geladen und 30 öffentliche Repositories flach geklont (27 erfolgreich, 3 nicht erreichbar). Nur gelesen, nichts ausgeführt.
+5. Per Suchmuster eigene Typnamen gesucht und die Art an der Aufrufstelle nachgelesen.
+
+## Abhängige je Paket
+
+„Pakete“ und „Repos“ sind die Zähler von ecosyste.ms, sofern nicht anders genannt. Forks, Kopien und Spam sind darin enthalten.
+
+| Paket | Register | Pakete | Repos |
+|---|---|---|---|
+| matrix-js-sdk | npm | 248 | 2.242 |
+| matrix-bot-sdk | npm | 29 | 774 |
+| @vector-im/matrix-bot-sdk | npm | 22 | 103 |
+| matrix-widget-api | npm | 41 | 1.042 |
+| @matrix-org/matrix-sdk-crypto-wasm | npm | 74 | 630 |
+| @matrix-org/matrix-sdk-crypto-nodejs | npm | 78 | 382 |
+| @matrix-org/olm | npm | 73 | 622 |
+| matrix-appservice-bridge | npm | 11 | 731 |
+| matrix-nio | PyPI | 159 | 728 |
+| mautrix | PyPI | 55 | 373 |
+| simplematrixbotlib | PyPI | 4 | 66 |
+| matrix-sdk | crates.io (eigene API) | 70 | – |
+| ruma | crates.io (eigene API) | 32 | – |
+| ruma-events | crates.io (eigene API) | 13 | – |
+| maunium.net/go/mautrix | Go | 466 | 513 |
+| matrix-org/gomatrix | Go | 151 | 184 |
+| matrix (Dart) | pub.dev | 9 | 139 |
+| org.matrix.rustcomponents:sdk-android | Maven | 0 | 7 |
+| org.matrix.android:matrix-android-sdk2 | Maven | 0 | 15 |
+| net.folivo:trixnity-client | Maven | 7 | 4 |
+| de.connect2x.trixnity:trixnity-client | Maven | 5 | 3 |
+| MatrixSDK | CocoaPods | 3 | 344 |
+
+pkg.go.dev nennt zusätzlich 517 importierende Go-Pakete für mautrix und 344 für gomatrix; das sind einzelne Pakete, nicht Projekte. Nach Abzug der Abgleichliste blieben 1.259 Paketgruppen und 1.053 Repositories, zusammen grob 2.260 Einträge. Kopien und Umbenennungen sind darin nicht vollständig bereinigt.
+
+## Neue Projekte mit eigenen Typen
+
+**Geprüft** heißt hier: Name und, wenn nicht anders vermerkt, Art stehen so im Quelltext. Ob die Typen im Betrieb gesendet werden, wurde nicht getestet. Bei Paketen ohne Repository-Klon steht die Fundstelle als Datei und Zeile im Paket. Die GitHub-Links sind aus Commit oder Versionsnummer gebildet; im Browser geöffnet wurden sie nicht, weil GitHub-Webseiten hier mit 403 antworten. Am ehesten zu prüfen sind die Links zu Dirextalk, Mobazha und Alkemio, deren Quelltext aus dem Go-Modulproxy stammt.
+
+| Projekt | Zweck | SDK | Eigene Typen | Quelle |
+|---|---|---|---|---|
+| [Boxel (Cardstack)](https://github.com/cardstack/boxel) | KI-gestützte Laufzeit für kleine Apps („Cards“) | matrix-js-sdk | **Raumtyp** `app.boxel.realm-events`; State `app.boxel.active-llm`; Nachricht `app.boxel.compaction`, `app.boxel.toolResult`, `app.boxel.stopGenerating`; Account-Data `app.boxel.realms`, `.realm-servers`, `.workspace-favorites`, `.catalog-realms`, `.dashboard`, `.system-card`. Dazu eigene msgtypes | [Konstanten](https://github.com/cardstack/boxel/blob/f93c529e5679e0dcfda3e2ce1fa98a576f50a449/packages/runtime-common/matrix-constants.ts#L182), [State](https://github.com/cardstack/boxel/blob/f93c529e5679e0dcfda3e2ce1fa98a576f50a449/packages/host/app/services/matrix-service.ts#L3720), [Account-Data](https://github.com/cardstack/boxel/blob/f93c529e5679e0dcfda3e2ce1fa98a576f50a449/packages/host/app/services/matrix-service.ts#L1386) |
+| [Hypha](https://github.com/hypha-dao/hypha-web) | Plattform für Organisationen/DAOs: Vorschläge, Aufgaben, Anrufe | matrix-js-sdk | **12 Raumtypen** `io.hypha.room.*`: `dm`, `group`, `signal`, `pipeline`, `proposal`, `context`, `quest`, `quest-task`, `space`, `space-public`, `network`, `ecosystem`; State `io.hypha.room.group_creator`, `io.hypha.room.archived`; Account-Data `io.hypha.attention`; msgtype `io.hypha.signal.team.v1` | [Raumtypen](https://github.com/hypha-dao/hypha-web/blob/f3e88edcd8acf79a7d0627116bb70ef1f1741449/packages/core/src/matrix/room-types.ts#L9), [Setzen in creation_content](https://github.com/hypha-dao/hypha-web/blob/f3e88edcd8acf79a7d0627116bb70ef1f1741449/packages/core/src/matrix/server/matrix-http-client.ts#L355), [State](https://github.com/hypha-dao/hypha-web/blob/f3e88edcd8acf79a7d0627116bb70ef1f1741449/packages/core/src/matrix/group-room.ts#L4), [Account-Data](https://github.com/hypha-dao/hypha-web/blob/f3e88edcd8acf79a7d0627116bb70ef1f1741449/packages/core/src/matrix/attention.ts#L11) |
+| [Dirextalk Message Server](https://github.com/yingsuiai/dirextalk-message-server) | Produktserver auf Dendrite-Basis mit KI-Agenten | Dendrite-Fork, gomatrixserverlib | **Raumtypen** `io.dirextalk.room.direct`, `.group`, `.channel`, `.system`; State `io.dirextalk.room.profile`, `io.dirextalk.group_agent`, `.group_agent_schedules`, `.group_agent_assets`, `.group_agent_memory`; Account-Data `io.dirextalk.push.context`; Art nicht einzeln geprüft: `io.dirextalk.member.policy`, `.join_request`, `.channel.post.settings`, `.agent.status` | [Raumtypen und Events](https://github.com/yingsuiai/dirextalk-message-server/blob/v1.1.72/internal/productpolicy/productpolicy.go#L18), [Agent-State](https://github.com/yingsuiai/dirextalk-message-server/blob/v1.1.72/p2p/service_group_agent.go#L315), [Account-Data](https://github.com/yingsuiai/dirextalk-message-server/blob/v1.1.72/clientapi/routing/account_data.go#L27) |
+| [TIM-Referenzclient (gematik)](https://github.com/tim-ref/messenger-client) | Messenger im deutschen Gesundheitswesen | Matrix Dart SDK | **Raumtypen** `de.gematik.tim.roomtype.default.v1`, `.default.v2`, `.casereference.v1`; State `de.gematik.tim.room.default.v1`, `.room.casereference.v1`, `.room.name`, `.room.topic`. Außerdem Kennung `de.gematik.tim.account.permissionconfig.pro.v1` (vermutlich Account-Data) | [Konstanten](https://github.com/tim-ref/messenger-client/blob/54da568b71f3fbba0bbd9612e0a46245097dcc2e/lib/tim/tim_constants.dart#L29), [Setzen in creation_content](https://github.com/tim-ref/messenger-client/blob/54da568b71f3fbba0bbd9612e0a46245097dcc2e/lib/tim/shared/matrix/tim_matrix_client.dart#L176) |
+| [Hailing Frequency](https://github.com/HailingFrequency/hailfreq) | Sprechfunk für Spielergruppen (Star Citizen) mit Prioritätskanälen | matrix-js-sdk, LiveKit | State `org.hailfreq.operation`, `.roster`, `.attendance`, `.schedule`, `.net.priority`, `.net.name`, `.net.color`, `.lead.request`, `.lead.reply`; Nachricht `org.hailfreq.net.sframe-key`, `org.hailfreq.station.key`. Weitere Kennungen (u. a. `.ship.type`, `.channel.type`, `.organization`) nicht einzeln geprüft | [Konstanten](https://github.com/HailingFrequency/hailfreq/blob/21cd8fdcd70318d71c14ed07259a70a0f799addd/client/src/renderer/matrix/operations.ts#L6), [State](https://github.com/HailingFrequency/hailfreq/blob/21cd8fdcd70318d71c14ed07259a70a0f799addd/client/src/renderer/matrix/nets.ts#L141), [Nachricht](https://github.com/HailingFrequency/hailfreq/blob/21cd8fdcd70318d71c14ed07259a70a0f799addd/client/src/renderer/voice/sframeKeys.ts#L56) |
+| [FamilyNexus](https://github.com/carpeasrael/FamilyNexus) | Familienkalender, Einkauf, Aufgaben, Kassenbuch | Matrix Dart SDK | Rund 20 Eventtypen `de.inneso.familynexus.*`, u. a. `event`, `private_event`, `rsvp`, `shopping`, `tasklist`, `taskdone`, `cashentry`, `bookmeta`, `contact`, `timeoff` (Versand über Timeline); State `.avatar`; Account-Data `.family`, `.private_room`, `.invites`, `.join_request`, `.identity_pins`. Kassenbuch-Räume tragen den Schlüssel `.book` in `m.room.create` (kein `type`) | [Kalender](https://github.com/carpeasrael/FamilyNexus/blob/d849c80a660cb5c3f0531490ee75655e05716e3f/lib/domain/event_codec.dart#L31), [Kassenbuch](https://github.com/carpeasrael/FamilyNexus/blob/d849c80a660cb5c3f0531490ee75655e05716e3f/lib/domain/cash_book.dart#L248), [Raumkennung](https://github.com/carpeasrael/FamilyNexus/blob/d849c80a660cb5c3f0531490ee75655e05716e3f/lib/domain/book_room.dart#L8), [Versand](https://github.com/carpeasrael/FamilyNexus/blob/d849c80a660cb5c3f0531490ee75655e05716e3f/lib/data/matrix/gateway/calendar_data.dart#L259), [State](https://github.com/carpeasrael/FamilyNexus/blob/d849c80a660cb5c3f0531490ee75655e05716e3f/lib/data/matrix/gateway/avatars.dart#L58) |
+| [MoneyLedger](https://github.com/LeoStumpf/MoneyLedger) | Ausgaben teilen (wie Splitwise), Matrix nur als Transport | Matrix Dart SDK | **To-Device**, verschlüsselt: `com.moneyledger.expense`, `.settlement`, `.group`, `.member`, `.bootstrap`, `.digest`, `.resync_request` | [Konstanten](https://github.com/LeoStumpf/MoneyLedger/blob/15bd88dc408f22b55ae7af1d67fa34e86a199f37/lib/core/matrix/ledger_transport.dart#L22), [Versand](https://github.com/LeoStumpf/MoneyLedger/blob/15bd88dc408f22b55ae7af1d67fa34e86a199f37/lib/core/matrix/matrix_ledger_transport.dart#L124) |
+| [Agent Switch (sandbox-quantum)](https://github.com/sandbox-quantum/switch) | KI-Agenten in Slack, Teams, Discord u. a.; auch als gehosteter Dienst | eigener HTTP-Zugriff (SDK nicht geprüft) | Nachricht `com.switch.command`, `com.switch.agent.runtime_state`; Account-Data `com.switch.matrix.sync.{bridge_id}`; Schlüssel `com.switch.channel_type` in `m.room.create` (kein `type`) | [command](https://github.com/sandbox-quantum/switch/blob/b9c000841711343b2b353176be326eaa8a7a7554/core/switch_core/bridges/collaboration/collaboration_core.py#L3874), [runtime_state](https://github.com/sandbox-quantum/switch/blob/b9c000841711343b2b353176be326eaa8a7a7554/core/switch_core/bridges/agent/protocol/agent_core.py#L3157), [Account-Data und Raumkennung](https://github.com/sandbox-quantum/switch/blob/b9c000841711343b2b353176be326eaa8a7a7554/core/switch_core/bridges/collaboration/matrix/adapter.py#L128) |
+| [OpenWorkspace (dream-num)](https://github.com/dream-num/openworkspace) | Büro-Suite mit Drive, Chat, Meet, Mail | matrix-js-sdk, Server zusätzlich per HTTP | State `org.openworkspace.conversation`; Inhaltsschlüssel `org.openworkspace.message`; rel_type `org.openworkspace.transcript` | [State](https://github.com/dream-num/openworkspace/blob/a18aadc1f750f06805d0b9366665d70908884a6e/modules/chat/server/providers/matrix.ts#L768) |
+| [Alkemio Matrix-Adapter](https://github.com/alkem-io/matrix-adapter-go) | Kollaborationsplattform, Matrix als Chat-Unterbau | mautrix-go, Synapse-Modul | State `io.alkemio.visibility` (blendet Räume serverseitig aus dem Sync aus), `io.alkemio.pending`; weitere frei benennbare `io.alkemio.*` | [visibility](https://github.com/alkem-io/matrix-adapter-go/blob/v0.8.30/synapse-modules/alkemio_room_control.py#L40), [pending](https://github.com/alkem-io/matrix-adapter-go/blob/v0.8.30/synapse-modules/alkemio_room_control.py#L388) |
+| [Mobazha](https://github.com/mobazha/mobazha) | Dezentraler Marktplatz | mautrix-go | State `mobazha.peer.id`, `mobazha.room.metadata`; Account-Data (laut Konstantenname) `org.mobazha.chat_settings` | [State](https://github.com/mobazha/mobazha/blob/2a30c669e9ff/internal/core/matrix_chat_rooms.go#L696), [Einstellungen](https://github.com/mobazha/mobazha/blob/2a30c669e9ff/internal/core/matrix_chat_service.go#L1545) |
+| [Meeting Place (Affinidi)](https://github.com/affinidi/affinidi-meetingplace-sdk-dart) | SDK für sichere Kontaktaufnahme und Chat mit digitaler Identität | Matrix Dart SDK | Raum-Events `com.affinidi.chat.effect`, `.contact-details-update`, `.group-deletion`, `.group-details-update`, `.profile-hash`, `.profile-request`; `mpx.call.cancel`, `mpx.call.item`, `mpx.call.outcome` | Paket [meeting_place_matrix 1.0.5](https://pub.dev/packages/meeting_place_matrix/versions/1.0.5), `lib/src/transport/matrix/matrix_chat_event_type.dart:2`, `lib/src/call/mpx_call_event_type.dart:11` |
+| [ODIN (Syncpoint)](https://github.com/syncpoint/matrix-client-api) | Lagebild-Austausch; Projekte und Ebenen als Räume | eigener schlanker Client | **Raumtyp** `io.syncpoint.odin.layer`; Nachricht `io.syncpoint.odin.operation`; To-Device `io.syncpoint.odin.room_keys` | Paket [@syncpoint/matrix-client-api 3.0.0](https://www.npmjs.com/package/@syncpoint/matrix-client-api/v/3.0.0), `src/shared.mjs:8`, `src/structure-api.mjs:333`, `src/project.mjs:6`, `src/crypto.mjs:21` |
+| [IXO / QiForge](https://github.com/ixoworld/qiforge) | Abläufe und KI-„Oracles“ auf Matrix | matrix-bot-sdk (eigener Fork), matrix-js-sdk | State `ixo.room.state`; Nachricht `ixo.action.log`, `ixo.flow.run.event`; `ixo.flow.work.assign`, `.ready`, `.invoke`, `.receipt` | Pakete [@ixo/matrix 1.2.35](https://www.npmjs.com/package/@ixo/matrix/v/1.2.35) `dist/src/matrix-state-manager/matrix-state-manager.js:97`, [@ixo/matrix-crdt 1.3.4](https://www.npmjs.com/package/@ixo/matrix-crdt/v/1.3.4) `types/RoomEventLog.d.ts:2`, [@ixo/flow-work 0.8.0](https://www.npmjs.com/package/@ixo/flow-work/v/0.8.0) `dist/bounded-protocol.js:137` |
+| [Numen (@keska/agent-kit)](https://www.npmjs.com/package/@keska/agent-kit) | Nachrichtenaustausch für KI-Agenten | eigener Client | State `dev.numen.conversation`, `.participant`, `.connection`; Account-Data `dev.numen.open_runs`; Art nicht geprüft: `dev.numen.run`, `.live`, `.preview` | Paket [0.5.5](https://www.npmjs.com/package/@keska/agent-kit/v/0.5.5), `dist/browser.js:1026`, `:2601`, `:877` |
+| [Sudo Platform Secure Communications](https://github.com/sudoplatform/sudo-secure-communications-js) | Kommerzielles SDK für verschlüsselte Kanäle | matrix-js-sdk | State `com.sudoplatform.secure-comms.type`, `com.sudoplatform.secure-comms.channel.tags` | Paket [5.6.0](https://www.npmjs.com/package/@sudoplatform/sudo-secure-communications/v/5.6.0), `lib/private/data/common/matrixClientManager.js:49`, `:475` |
+| [TextRP (Briij SDK)](https://github.com/xurgedigitallab/briij-js-sdk) | Messenger mit Anmeldung über XRPL-Wallet | Fork von matrix-js-sdk | Account-Data `org.textrp.wallet.identity`, `org.textrp.wallet.e2ee_recovery.v1`, `io.textrp.xrpl.identity_nft`; Login-Typ `io.briij.login.xrpl` | Paket [44.1.0](https://www.npmjs.com/package/@textrp/briij-js-sdk/v/44.1.0), `src/@types/auth.ts:41`, `src/xrpl/verification.ts:28` |
+| [medienhaus-cms](https://github.com/medienhaus/medienhaus-cms) | Inhaltsverwaltung für Hochschulen auf Matrix-Spaces | matrix-js-sdk | State `dev.medienhaus.meta`, `.allocation`, `.order`; `.tags` (Art nicht geprüft) | [meta](https://github.com/medienhaus/medienhaus-cms/blob/cd1ffaf0072c289ef7946b7363c456d986c60179/src/Matrix.js#L123), [allocation](https://github.com/medienhaus/medienhaus-cms/blob/cd1ffaf0072c289ef7946b7363c456d986c60179/src/routes/create/AddContent/AddLocation/index.js#L49), [order](https://github.com/medienhaus/medienhaus-cms/blob/cd1ffaf0072c289ef7946b7363c456d986c60179/src/routes/create/DisplayContent/index.js#L152) |
+| [Populus Viewer](https://github.com/lottec-ufpb/populus-viewer) | Gemeinsam PDFs und Medien annotieren | matrix-js-sdk | Raum-Account-Data `com.open-tower.populus.lastPositionViewed`; Anmerkungen als Zusatzfelder in `m.space.child`. `com.open-tower.populus.pdf` ist definiert, eine Nutzung fand sich nicht | [Konstanten](https://github.com/lottec-ufpb/populus-viewer/blob/6b289484dca38efa177f800dc00a98d1479e7890/src/constants.js#L1), [Account-Data](https://github.com/lottec-ufpb/populus-viewer/blob/6b289484dca38efa177f800dc00a98d1479e7890/src/pdfContent.js#L67) |
+| [Lotti](https://github.com/matthiasn/lotti) | Privates Logbuch; Matrix synchronisiert die eigenen Geräte | Matrix Dart SDK | State `com.lotti.sync.provisioning.rotation`; msgtype `com.lotti.sync.message` | [State](https://github.com/matthiasn/lotti/blob/da99fcf716fc2c8b5bcaf122e5ffa0cb83ee41ee/lib/features/sync/matrix/matrix_service.dart#L51), [msgtype](https://github.com/matthiasn/lotti/blob/da99fcf716fc2c8b5bcaf122e5ffa0cb83ee41ee/lib/features/sync/matrix/consts.dart#L2) |
+| [Grid](https://github.com/Rezivure/Grid-Mobile) | Private Standortfreigabe, iOS und Android | Matrix Dart SDK | State `app.mygrid.agent`; eigene msgtypes im reservierten `m.`-Raum: `m.map.icon.create`, `.update`, `.delete`, `.state`, `m.avatar.announcement` | [State](https://github.com/Rezivure/Grid-Mobile/blob/0fb4bde51e74d8c349565b0cbba07c1523386b98/lib/services/linked_agent_service.dart#L10), [msgtypes](https://github.com/Rezivure/Grid-Mobile/blob/0fb4bde51e74d8c349565b0cbba07c1523386b98/lib/services/map_icon_sync_service.dart#L27) |
+| [Twalk (Linagora, altes Repo)](https://github.com/linagora/twalk-old) | Ereignis-Drehscheibe für mehrere Messenger | matrix-rust-sdk | **Raumtyp** `fr.linagora.twalk.handover`; `fr.linagora.twalk.owner_device.handover`, `.handover.held` (Art nicht geprüft) | [Raumtyp](https://github.com/linagora/twalk-old/blob/d185923af8f33cbd152ab2f5603ab46126824a89/sensor/src/owner_device.rs#L255), [Abgleich mit dem Raumtyp](https://github.com/linagora/twalk-old/blob/d185923af8f33cbd152ab2f5603ab46126824a89/sensor/src/main.rs#L2373), [Event](https://github.com/linagora/twalk-old/blob/d185923af8f33cbd152ab2f5603ab46126824a89/sensor/src/owner_device.rs#L68) |
+| [zOS (Zero)](https://github.com/zer0-os/zOS) | Web3-Oberfläche mit Chat und Beiträgen | matrix-js-sdk | Eigene Typen im reservierten `m.`-Raum: State `m.room.group_type`, Nachricht `m.room.post` | [Konstanten](https://github.com/zer0-os/zOS/blob/550b38357d7a8f77103f14f0a96e92d101944faa/src/lib/chat/matrix/types.ts#L34), [Versand](https://github.com/zer0-os/zOS/blob/550b38357d7a8f77103f14f0a96e92d101944faa/src/lib/chat/matrix-client.ts#L959) |
+| [tallyard](https://pkg.go.dev/tallyard.xyz) | Geheime Wahlen unter Raummitgliedern | mautrix-go | Nachricht (laut Quelltext-Datei `msg.go`) `xyz.tallyard.new`, `.join`, `.start`, `.keys`, `.evals`, `.sum` | Modul [tallyard.xyz v0.6.8](https://pkg.go.dev/tallyard.xyz@v0.6.8), `election/msg.go:29` |
+| [Hacker Town](https://gitlab.com/jaller94/hacker-town) | Browser-Rollenspiel, Figuren und Lobbys sind Räume (ruht seit 2023) | matrix-bot-sdk | **Raumtypen** `de.chrpaul.city.character`, `de.chrpaul.city.lobby`; State `.character.lock`, `.lobby.server`; Nachricht `.character-request`; dazu `.character-response`, `.session-request`, `.session-response` | [Konstanten](https://gitlab.com/jaller94/hacker-town/-/blob/5fa275b1d1f054ec70b8149f3765103c1c3a214e/src/matrix.ts#L8) |
+| [Kleinere Funde](https://github.com/corepaper/morum) | Forum morum (ruht), Schiffe versenken (ruht), virtuelles Haustier Petrix (ruht) | Rust/Widget/Bot-SDK | State `org.corepaper.morum.category`; Nachricht `de.chrpaul.games.battleship`; State `org.bpulse.petrix.status` | [morum](https://github.com/corepaper/morum/blob/e8a55d5dfb77126d639c8ed07f1224aa961355d5/src/matrix.rs#L39), [battleship](https://gitlab.com/jaller94/matrix-battleship/-/blob/09bc2337744d7424ab722f1cbe51a68890e45ce2/widget/src/index-widget.js#L20), [petrix](https://github.com/benparsons/petrix/blob/58af2b266301bc0cb8734b6326b3496eada34072/Pet.ts#L62) |
+
+Decentraland (`org.decentraland.friendship`) tauchte ebenfalls auf, liegt aber schon in unserem Verzeichnis.
+
+## Nutzer von Matrix ohne gefundene eigene Typen
+
+Im Code gesichtet, nur Standard-Events oder Zusatzfelder gefunden: Hippius Desktop (Feld `com.hippius.chat.gif`), TeleCrypt Storage (Feld `io.telecrypt.path`), Bitblik, Workgraph, OpenAny, WorkAdventure. Vaultmeister, ein Passwortmanager, setzt laut README [MSC4114](https://github.com/Johennes/vaultmeister) um. Das Suchmuster kann Typen übersehen, etwa zusammengesetzte Namen.
+
+Nur nach Beschreibung im Register, **nicht geprüft**: AltMe/Talao (Identitäts-Wallet), pyobs (Teleskopsteuerung), qslib (qPCR-Geräte), Platypush (Hausautomation), bldrs Share (BIM-Viewer), Pass Emploi (France Travail), DBoM Federation Agent, Nym, Raiden, Sliver, casdoor.
+
+## Muster
+
+- KI-Agenten sind die größte sichtbare neue Gruppe: Unter den Paketen von 2026 sind sehr viele Agent-Gateways mit Matrix als einem von vielen Kanälen. Die meisten sind für unsere Frage uninteressant.
+- Grid und zOS benutzen den für die Spec reservierten `m.`-Namensraum für eigene Typen. Unser Skript schließt `m.*` aus und übersieht solche Fälle.
+- FamilyNexus und Agent Switch kennzeichnen Räume über eigene Schlüssel in `m.room.create` statt über `type`. Auch das übersieht eine reine Suche nach Raumtypen.
+
+## Was nicht ging
+
+| Quelle | Ergebnis |
+|---|---|
+| Codeberg | 429, IP-Adresse der Umgebung ist gesperrt; nicht weiter versucht |
+| grep.app | 429, Sicherheitsprüfung |
+| libraries.io, npmjs.com (Webseite) | 403 |
+| searchcode | 404 für die alte Schnittstelle |
+| Sourcegraph | antwortet, aber lückenhaft: ein Teil der Server fehlte, viele Abfragen lieferten null Treffer. 131 Repos für `_matrix/client`; daraus stammen u. a. Agent Switch und OpenWorkspace |
+| deps.dev | erreichbar, zeigte in der Stichprobe nur Zähler; nicht weiter genutzt |
+| GitLab | Projektsuche geht; Codesuche nicht versucht |
+| MatrixRustSDK (CocoaPods), niobot, matrix-crypto-nodejs | bei ecosyste.ms unter diesem Namen nicht vorhanden |
+| GitHub | keine API und keine Codesuche genutzt; nur einfache Klone. Swift-Paketnutzer ohne CocoaPods fehlen deshalb |
+
+Bei ecosyste.ms wurden je Paket höchstens 400 Repository-Einträge gelesen. Für große Pakete wie matrix-js-sdk ist die Liste also nur ein Ausschnitt.
+
+## Nächster Schritt
+
+`discover.py` mit den oben verlinkten Repositories als Argumente laufen lassen; das ist ohne Änderung möglich. Danach lohnt es sich, die restlichen rund 1.050 Repositories aus `use.json` vorzufiltern (keine Forks, keine Bots, keine Agent-Gateways) und in kleinen Schüben zu durchsuchen. Das Skript müsste dafür Raumtypen, Account-Data und To-Device erkennen, denn bisher findet es nur State- und Nachrichten-Events.
+
+Rohdaten: `/tmp/claude-0/s/461435542843/scratchpad/deps/` (`deps.json`, `use.json`, `new.json`, `sg.json`, `scan.txt`). Der Ordner ist flüchtig.
