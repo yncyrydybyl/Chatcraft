@@ -154,3 +154,60 @@ Verglichen mit: acterglobal/_a3, beeper/ai-bridge, beeper/bridge-manager, beeper
 - `com.beeper.unresolved_media`
 - `com.beeper.user_blocked`
 - `com.beeper.view_limited`
+
+## Durchlauf über APKPure (37 Apps, apkeep)
+
+Signaturen sind gültig, aber nur bei Reddit mit einem offiziellen Fingerabdruck abgeglichen. Google-Zertifikat = von Google Play verwaltete Signatur.
+
+| Paket | Version | Ergebnis | Zertifikat |
+|---|---|---|---|
+| `at.xtention.healthcare_messenger` |  | nicht geladen |  |
+| `ch.klara.epost` | 1.56.0 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `care.amp.messenger.caritas` | 2023.11.0 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `chat.amp.tim.cherry` |  | nicht geladen |  |
+| `app.twake.android.chat` | 3.0.0 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `chat.rocket.android` | 4.80.0 | keine Spur | CN=Rocket Chat, OU=RocketChat, O=RocketChat, L=Porto Alegre, ST=Rio Gr |
+| `chat.amp.messenger` | 2025.12.0 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `com.oodrive.work` |  | nicht geladen |  |
+| `com.reddit.frontpage` | 2026.49.0 | Matrix | CN=Mobile Apps, O=reddit Inc., L=San Francisco, ST=CA, C=US |
+| `com.famedly.talk` | 2.89.0 | Matrix | CN=Marcel Radzio, OU=Unknown, O=Famedly, L=Berlin, ST=Berlin, C=DE |
+| `com.rise_world.epa.kaufmaennischeKrankenkasse` | 3.3.1 | Matrix (Trixnity) | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `com.infinite.netsfere` | 6.13.0 | keine Spur | CN=Kris Rande, OU="Infinite Convergence Solutions, Inc.", O="Infinite  |
+| `com.unitel.mocha.app` | 343 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `de.aok.digen` | 3.0.14 | Matrix | CN=Tobias Fiebiger, OU=Referat Apps, O=AOK Bundesverband, L=Berlin, ST |
+| `de.bwi.bwmessenger` | 2.29.1 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `de.barmer.ecare` | 3.5.3 | Matrix | CN=Barmer GEK, OU=Barmer GEK, O=Barmer GEK, L=Barmer GEK, ST=Barmer GE |
+| `de.bayern.stmuk.messenger.android` | 7.0.1 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `de.cherry.tim.urovision` |  | nicht geladen |  |
+| `de.concat.timessengerprobyconcat` |  | nicht geladen |  |
+| `de.bwi.messenger` | 2.29.0 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `de.rlp.schulchat` | 37.0.2 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `de.bwi.messenger.x` | 0.9.0 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `de.gedisa.apo_connect` | 3.1.1 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `de.tk.tkapp` | 11.3.1 | keine Spur | OU=Meine TK, O=Techniker Krankenkasse |
+| `fr.gouv.tchap.a` | ? | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `im.filament.app` |  | nicht geladen |  |
+| `global.acter.a3` | 1.25.18280 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `int.nato.ni2ce` | 1.9.0 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `im.next.app` | 26.07.29 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `io.meedio.android` |  | nicht geladen |  |
+| `io.element.enterprise` | 25.06.0 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `lu.luxchat4gpe.android` | 3.22.19 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `lu.luxchat4gpe.android.x` |  | nicht geladen |  |
+| `lu.luxchat4pro.android.x` |  | nicht geladen |  |
+| `lu.etat.ci.luxchat.gov.android` | 3.22.16 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `tech.labrys.axiom.android` | 4.8.5 | unklar: nur Verschlüsselungsbibliothek vodozemac | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+| `de.unimedizin_mainz.im` | 2.11.0 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
+
+KKH wurde zuerst übersehen; der Hinweis stand in der Lizenzliste der App (Trixnity). Das Skript erkennt Trixnity und vodozemac seitdem. AOK und LaoApp zeigten in den älteren Aptoide-Fassungen keine Spur, in den aktuellen Fassungen schon.
+
+### Auffällige eigene Namen (Art aus der Zeichenkette nicht ablesbar)
+
+- Famedly: `com.famedly.medical_order`, `com.famedly.task`, `com.famedly.task.list`, `com.famedly.task.state`, `com.famedly.room_type.contact_discovery`, `com.famedly.message_highlight`
+- ApoPortal (GEDISA): `de.gedisa.chat.prescription`, `de.gedisa.chat.pharmacy`, `de.gedisa.chat.pharmacy.room.state`, `de.gedisa.client_request_status_key`
+- Reddit: `com.reddit.chat.type`, `com.reddit.review_open`, `com.reddit.review_close`, `com.reddit.potentially_toxic`, `com.reddit.redacted_content`, `com.reddit.pinned_rooms`, `com.reddit.role.invite`
+- ByCS: `m.room.hashed_pin`
+- Schulchat RLP: `de.rlp.backup`, `m.poll.results`-ähnlich, `m.with_names`, `m.no_names`
+- LaoApp: `m.laoid.verification_request`, `m.contact_sync`, `m.media_contents`
+- Twake: `app.twake.chat.folders`, `app.twake.chat.meeting`, `app.twake.chat.voice_room`, `app.twake.chat.notes_room`
+- Next: `m.room.ephemeral_local`
