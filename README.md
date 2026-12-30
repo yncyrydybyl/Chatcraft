@@ -70,6 +70,14 @@ cargo run --release -- --bench 5000   # scripted performance report (JSON)
 You can also click **Try the offline demo** on the login screen. On Linux, the
 build needs the usual winit runtime libraries (X11 or Wayland, plus `libxkbcommon`).
 
+### Inventory
+
+Any channel can hold crates: what is in them, where they are, who has them, with photos. Press 📦 in the
+channel header, or type `/inventory hdmi` or `/move 00A3 Hall 3`. Everything is end-to-end encrypted and
+searched on your device. Members can move crates, moderators can change everything.
+`cargo run --release -- --demo --inventory` shows 500 sample crates.
+How it works: [docs/inventory/matrix-store](docs/inventory/matrix-store/README.md).
+
 ### Web build (demo backend)
 
 ```sh

@@ -127,7 +127,7 @@ pub fn convert(room_id: &str, ev: &Value) -> Converted {
         }
         "m.room.encrypted" => {
             msg.kind = MessageKind::Notice;
-            msg.body = "🔒 Unable to decrypt this message yet. Verify this device to read history.".into();
+            msg.body = chatcraft_core::model::UNDECRYPTABLE.into();
             Converted::Events(vec![Event::MessageUpsert(msg)])
         }
         "m.reaction" => {

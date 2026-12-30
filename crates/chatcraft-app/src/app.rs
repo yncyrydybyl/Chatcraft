@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use chatcraft_core::{
     BackendHandle, ChannelKind, Command, Event, HOME, MessageKind, Outgoing, Store, SyncStatus,
+    inventory::{Change, InventoryState},
     protocol::{LoginRequest, RegisterRequest},
     slash::{self, Slash},
 };
@@ -213,6 +214,11 @@ pub struct ChatApp {
     pub log: std::collections::VecDeque<String>,
     pub pending_dialog: Option<Dialog>,
     pub row_cache: RowCache,
+    pub inventory: crate::ui::inventory::View,
+    /// `/move` waiting for the inventory to load: channel, crate, place.
+    pending_move: Option<(String, String, String)>,
+    /// Open the demo inventory once its channel is there.
+    start_in_inventory: bool,
     pub stats: crate::perf::Stats,
     pub bench: Option<crate::perf::Bench>,
     seq: u64,
@@ -266,6 +272,9 @@ impl ChatApp {
             log: std::collections::VecDeque::new(),
             pending_dialog: None,
             row_cache: RowCache::default(),
+            inventory: Default::default(),
+            pending_move: None,
+            start_in_inventory: false,
             stats: Default::default(),
             bench: crate::perf::Bench::from_args(),
             seq: 0,
@@ -277,6 +286,7 @@ impl ChatApp {
         #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
         if std::env::args().any(|a| a == "--demo" || a == "--bench") {
             app.start_demo(&cc.egui_ctx);
+            app.start_in_inventory = std::env::args().any(|a| a == "--inventory");
         } else {
             app.start_matrix(&cc.egui_ctx);
             app.send(Command::Restore);
@@ -285,8 +295,13 @@ impl ChatApp {
         // Android has no Matrix backend compiled in, so boot straight into the demo.
         #[cfg(target_os = "android")]
         app.start_demo(&cc.egui_ctx);
+        // A web page can go straight to the demo inventory:
+        // <canvas id="chatcraft_canvas" data-start="inventory">
         #[cfg(target_arch = "wasm32")]
-        let _ = &cc;
+        if crate::canvas().is_some_and(|c| c.get_attribute("data-start").as_deref() == Some("inventory")) {
+            app.start_demo(&cc.egui_ctx);
+            app.start_in_inventory = true;
+        }
         app.stats.app_ready_ms = Some(crate::perf::since_start_ms());
         app
     }
@@ -344,6 +359,8 @@ impl ChatApp {
         self.reply_to = None;
         self.editing = None;
         self.security_loaded = false;
+        self.inventory = Default::default();
+        self.pending_move = None;
     }
 
     pub fn switch_account(&mut self, user_id: &str) {
@@ -472,9 +489,16 @@ impl ChatApp {
             ctx.request_repaint();
         }
         self.ensure_selection();
+        self.finish_move();
+        if self.start_in_inventory && self.store.channels.contains_key(chatcraft_core::demo::STORAGE) {
+            self.start_in_inventory = false;
+            self.open_channel(chatcraft_core::demo::STORAGE);
+            self.open_inventory(chatcraft_core::demo::STORAGE, String::new());
+        }
 
         // Keep the current channel's read state in sync.
         if let Some(c) = self.channel.clone()
+            && self.inventory.channel.is_none()
             && ctx.input(|i| i.focused)
                 && let Some(last) = self.store.mark_seen(&c) {
                     self.send(Command::MarkRead { channel: c, message: last });
@@ -640,8 +664,49 @@ impl ChatApp {
                 self.send(Command::CreateChannel { server, name, topic: None, kind })
             }
             Slash::Status(p) => self.send(Command::SetPresence { presence: p, status: None }),
+            Slash::Inventory(query) => self.open_inventory(&c, query),
+            Slash::Move { id, place } => {
+                self.want_inventory(&c);
+                self.pending_move = Some((c, id, place));
+                self.finish_move();
+            }
             Slash::Help => self.dialog = Some(Dialog::Help),
             Slash::Unknown(s) => self.toast(true, format!("Unknown command: {s}. Type /help for a list.")),
+        }
+    }
+
+    /// Show the crates of a channel in the whole window.
+    pub fn open_inventory(&mut self, channel: &str, query: String) {
+        self.stop_typing();
+        self.want_inventory(channel);
+        self.inventory = crate::ui::inventory::View::open(channel, query);
+    }
+
+    fn want_inventory(&mut self, channel: &str) {
+        if !matches!(self.store.inventories.get(channel), Some(InventoryState::Ready { .. })) {
+            self.store.inventories.remove(channel);
+            self.send(Command::InventoryOpen { channel: channel.to_owned() });
+        }
+    }
+
+    /// Carry out `/move` once the inventory is there.
+    fn finish_move(&mut self) {
+        let Some((channel, id, place)) = self.pending_move.take() else { return };
+        match self.store.inventories.get(&channel) {
+            None => self.pending_move = Some((channel, id, place)),
+            Some(InventoryState::Ready { inventory, .. }) => match inventory.get(&id, "name") {
+                Some(name) => {
+                    let text = format!("{name} ({id}) is now at {place}");
+                    self.send(Command::InventoryChange { channel, changes: vec![Change::new(id, &[("place", &place), ("holder", "")])] });
+                    self.toast(false, text);
+                }
+                None => self.toast(true, format!("There is no crate {id}")),
+            },
+            Some(InventoryState::Missing { .. }) => self.toast(true, "This channel has no inventory yet"),
+            Some(InventoryState::Failed(e)) => {
+                let text = e.clone();
+                self.toast(true, text);
+            }
         }
     }
 

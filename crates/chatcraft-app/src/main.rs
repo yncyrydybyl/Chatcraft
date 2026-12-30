@@ -28,15 +28,16 @@ fn main() -> eframe::Result {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn main() {
+fn canvas() -> Option<web_sys::HtmlCanvasElement> {
     use eframe::wasm_bindgen::JsCast as _;
+    web_sys::window()?.document()?.get_element_by_id("chatcraft_canvas")?.dyn_into().ok()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn main() {
     let web_options = eframe::WebOptions::default();
     wasm_bindgen_futures::spawn_local(async {
-        let canvas = web_sys::window()
-            .and_then(|w| w.document())
-            .and_then(|d| d.get_element_by_id("chatcraft_canvas"))
-            .and_then(|c| c.dyn_into::<web_sys::HtmlCanvasElement>().ok())
-            .expect("missing #chatcraft_canvas");
+        let canvas = canvas().expect("missing #chatcraft_canvas");
         eframe::WebRunner::new()
             .start(canvas, web_options, Box::new(|cc| Ok(Box::new(app::ChatApp::new(cc)))))
             .await

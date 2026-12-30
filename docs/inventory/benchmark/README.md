@@ -27,8 +27,8 @@ The query joins items, tags and members in one step and removes duplicates after
 ## Limits
 
 - Real phones and real internet will be slower. At 10 Mbit/s the 740 KB alone take about 0.6 s.
-- The room-side code is a tested backend, not yet a screen in ChatCraft.
-- Not tested: a member who joins later, lost keys, very long change logs, malicious members.
+- Measured before the ChatCraft screen existed. The screen is described in [the store](../matrix-store/README.md#status).
+- Not tested: lost keys, very long change logs, malicious members. Members who join later are covered by the `inventory_e2e` example.
 
 ## Run it again
 

@@ -5,8 +5,12 @@
 //! to you, react, type and start threads so every UI feature can be tried
 //! without a homeserver.
 
-use std::collections::{HashMap, VecDeque};
+use std::{
+    collections::{HashMap, VecDeque},
+    sync::Arc,
+};
 
+use crate::inventory::{Change, Inventory, InventoryState, Op};
 use crate::model::*;
 use crate::protocol::*;
 
@@ -34,6 +38,8 @@ pub struct DemoBackend {
     power: HashMap<UserId, i64>,
     recovery_enabled: bool,
     recovery_verified: bool,
+    /// The crates of #storage, made when first opened.
+    inventory: Option<Arc<Inventory>>,
 }
 
 const PEOPLE: &[(&str, &str, Presence)] = &[
@@ -73,6 +79,7 @@ impl DemoBackend {
             power: HashMap::new(),
             recovery_enabled: false,
             recovery_verified: false,
+            inventory: None,
         };
         handle.with_pump(move || backend.pump())
     }
@@ -265,6 +272,25 @@ impl DemoBackend {
             Command::FetchMedia { url } => {
                 self.port.emit(Event::Media { url, data: Err("no media in demo mode".into()) });
             }
+            Command::InventoryOpen { channel } => self.emit_inventory(channel),
+            Command::InventoryCreate { channel } => {
+                self.port.emit(Event::Error("The demo only has an inventory in #storage.".into()));
+                self.emit_inventory(channel);
+            }
+            Command::InventoryChange { channel, changes } => {
+                let now = self.now();
+                if let Some(inventory) = self.inventory.as_mut().filter(|_| channel == STORAGE) {
+                    let inventory = Arc::make_mut(inventory);
+                    for Change { id, set } in changes {
+                        let seq = inventory.last_seq(ME, "demo") + 1;
+                        inventory.apply(ME, 100, &Op { dev: "demo".into(), seq, at: now, id, set });
+                    }
+                }
+                self.emit_inventory(channel);
+            }
+            Command::InventoryPhoto { .. } | Command::InventoryImport { .. } => {
+                self.port.emit(Event::Error("The demo cannot read files. Use the desktop app with a Matrix account.".into()));
+            }
             Command::SetDisplayName(name) => {
                 if let Some(me) = self.users.iter_mut().find(|u| u.id == ME) {
                     me.display_name = name;
@@ -350,6 +376,17 @@ impl DemoBackend {
                 }
             }
         }
+    }
+
+    fn emit_inventory(&mut self, channel: ChannelId) {
+        let state = if channel == STORAGE {
+            let now = self.now();
+            let inventory = self.inventory.get_or_insert_with(|| Arc::new(demo_crates(now))).clone();
+            InventoryState::Ready { inventory, keeper: true, warning: None }
+        } else {
+            InventoryState::Missing { can_create: false }
+        };
+        self.port.emit(Event::Inventory { channel, state });
     }
 
     fn members_snapshot(&self) -> Vec<Member> {
@@ -531,13 +568,14 @@ impl DemoBackend {
             chan("!general", "general", "!workshop", "text", "c", ChannelKind::Text, "Anything Rust goes"),
             chan("!egui", "egui", "!workshop", "text", "d", ChannelKind::Text, "Immediate-mode GUI talk"),
             chan("!help", "help", "!workshop", "text", "e", ChannelKind::Text, "Ask anything, no question is dumb"),
+            chan(STORAGE, "storage", "!workshop", "text", "e1", ChannelKind::Text, "500 crates. Press 📦 to open the inventory."),
             chan("!vc-pair", "Pairing", "!workshop", "voice", "f", ChannelKind::Voice, ""),
             chan("!lounge-chat", "chat", "!lounge", "lounge", "a", ChannelKind::Text, "Federation is fun"),
             chan("!lounge-e2ee", "encryption", "!lounge", "lounge", "b", ChannelKind::Text, "Olm, Megolm and friends"),
             chan("!studio-show", "show-and-tell", "!studio", "", "a", ChannelKind::Text, "Post what you made"),
         ];
         for mut c in channels {
-            if c.id == "!lounge-e2ee" {
+            if c.id == "!lounge-e2ee" || c.id == STORAGE {
                 c.encrypted = true;
             }
             self.channels.insert(c.id.clone(), c);
@@ -564,6 +602,7 @@ impl DemoBackend {
             ("!egui", 0, "`.stick_to_bottom(true)` — it only sticks while you're already at the bottom."),
             ("!help", 4, "How do I join a room by alias?"),
             ("!help", 5, "Use `/join #room:server.org` or the **+** button in the server rail."),
+            (STORAGE, 1, "The crates for the congress are packed. Try `/inventory hdmi` or the 📦 button above."),
             ("!announce", 5, "📢 **ChatCraft 0.1** is out! Native, Rust, Matrix. Read more at https://matrix.org"),
             ("!rules", 0, "1. Be excellent to each other\n2. No spam\n3. Use threads for long tangents"),
             ("!lounge-chat", 2, "Federation question: does my server need to be online for me to read history?"),
@@ -650,6 +689,72 @@ impl DemoBackend {
     }
 }
 
+/// Channel of the demo that has an inventory.
+pub const STORAGE: &str = "!storage";
+
+/// 500 crates with 6 to 12 items each. The same every time.
+fn demo_crates(now: Timestamp) -> Inventory {
+    const KINDS: [(&str, &[&str]); 8] = [
+        ("Sound", &["XLR cable 10 m", "Microphone", "DI box", "Speaker stand", "Mixer power supply", "Gaffer tape"]),
+        ("Video", &["HDMI cable 5 m", "SDI cable", "Projector", "Capture card", "HDMI splitter", "Tripod"]),
+        ("Light", &["LED bar", "DMX cable", "Safety wire", "Clamp", "Dimmer", "Spare lamp"]),
+        ("Network", &["Patch cable 3 m", "Switch 24 port", "Access point", "PoE injector", "SFP module", "Label tape"]),
+        ("Power", &["Extension cable 20 m", "Power strip", "CEE adapter", "Cable drum", "Earth cable", "Fuse box"]),
+        ("Tools", &["Soldering iron", "Screwdriver set", "Multimeter", "Side cutter", "Cordless drill", "Hot glue gun"]),
+        ("Kitchen", &["Coffee machine", "Mugs", "Kettle", "Cutlery", "Tea towels", "Dishwashing kit"]),
+        ("Decoration", &["Fairy lights", "Banner", "Table cloth", "Laser cut signs", "UV paint", "Fabric"]),
+    ];
+    const PLACES: [&str; 8] = ["Basement", "Workshop", "Main hall", "Shelf A1", "Shelf B2", "Truck 1", "Truck 2", "Hall 3"];
+    const NOTES: [&str; 5] = ["", "tested", "one is broken", "borrowed from the workshop", "labelled in yellow"];
+    let mut n = 42usize;
+    let mut pick = move |len: usize| {
+        n = n.wrapping_mul(1_103_515_245).wrapping_add(12_345) & 0x7fff_ffff;
+        (n >> 8) % len
+    };
+    let mut inventory = Inventory::default();
+    let mut seq = 0;
+    let mut put = |id: String, set: &[(&str, &str)]| {
+        seq += 1;
+        let who = PEOPLE[seq as usize % 5].0;
+        let Change { id, set } = Change::new(id, set);
+        // Each change is a few minutes older than the next.
+        let at = now.saturating_sub((6_000 - seq.min(6_000)) * 400_000);
+        inventory.apply(who, 100, &Op { dev: "import".into(), seq, at, id, set });
+    };
+    let mut numbers = [0; KINDS.len()];
+    for c in 0..500 {
+        let id = format!("{:04X}", c * 131 + 17);
+        let k = pick(KINDS.len());
+        let (kind, own) = KINDS[k];
+        numbers[k] += 1;
+        let event = ["Camp", "Congress", "Summer party", "Workshop"][pick(4)];
+        put(id.clone(), &[
+            ("name", &format!("{kind} {}", numbers[k])),
+            ("note", &format!("Packed for the {}. Return it complete.", event.to_lowercase())),
+            ("place", PLACES[pick(PLACES.len())]),
+            ("tags", &format!("event:{}\ntransport:{}", event.to_lowercase(), pick(6) + 1)),
+        ]);
+        // What the label says, plus a few strays from other crates.
+        let mut things = own.to_vec();
+        for _ in 0..pick(7) {
+            let other = KINDS[pick(KINDS.len())].1;
+            let stray = other[pick(other.len())];
+            if !things.contains(&stray) {
+                things.push(stray);
+            }
+        }
+        for (i, thing) in things.into_iter().enumerate() {
+            put(format!("{id}.{i:02}"), &[
+                ("crate", &id),
+                ("name", thing),
+                ("qty", &(pick(12) + 1).to_string()),
+                ("note", NOTES[pick(NOTES.len())]),
+            ]);
+        }
+    }
+    inventory
+}
+
 fn role_word(role: Role) -> &'static str {
     match role {
         Role::Admin => "admin",
@@ -673,7 +778,6 @@ pub fn slug(name: &str) -> String {
 mod tests {
     use super::*;
     use crate::store::Store;
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicU64, Ordering};
 
     static NOW: AtomicU64 = AtomicU64::new(1_700_000_000_000);
@@ -713,6 +817,23 @@ mod tests {
             s.apply(e);
         }
         assert!(s.timeline("!general").unwrap().messages.len() > before, "simulated reply arrives");
+    }
+
+    #[test]
+    fn demo_inventory_can_be_searched_and_changed() {
+        let mut h = DemoBackend::connect(Arc::new(|| {}), clock);
+        let mut s = Store::default();
+        h.send(Command::InventoryOpen { channel: STORAGE.into() });
+        h.send(Command::InventoryChange { channel: STORAGE.into(), changes: vec![Change::new("0011", &[("place", "Roof")])] });
+        for e in h.poll() {
+            s.apply(e);
+        }
+        let Some(InventoryState::Ready { inventory, .. }) = s.inventories.get(STORAGE) else { panic!() };
+        let index = inventory.index();
+        assert_eq!(index.crates().len(), 500);
+        assert!(index.crates().iter().all(|c| (6..=12).contains(&c.items.len())));
+        assert_eq!(index.search("roof"), ["0011"]);
+        assert!(index.search("hdmi").len() > 10);
     }
 
     #[test]

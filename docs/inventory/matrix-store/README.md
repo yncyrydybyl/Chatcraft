@@ -42,10 +42,21 @@ One room per storage area. Photos are separate encrypted attachments, loaded onl
 - **Removed members keep what they already downloaded.**
 - **The server still sees** who is in the room, who writes and when.
 - **Losing all keys loses the inventory.** Key backup is required, and a regular export is wise.
-- **Someone's clock may be wrong.** Clients should refuse times far in the future.
+- **Someone's clock may be wrong.** A new change always gets a later time than the one it replaces, so it still wins.
 - **Homeservers may delete old media,** so snapshots must be renewed even without changes.
 - **A bot needs its own device and keys,** and then sees everything in the room. It is optional.
 
 ## Status
 
-The same store now exists in Rust (`chatcraft-core::inventory`, `chatcraft-matrix::inventory`) and has run between two federated Synapse servers with 500 crates and 1,000 photos: see [the benchmark](../benchmark/README.md). There is no screen for it in ChatCraft yet. Automatic snapshots, members who join later, and key recovery are not built.
+ChatCraft has it, with a screen: press 📦 in a channel, or type `/inventory hdmi` or `/move 00A3 Hall 3`. The code is in `chatcraft-core::inventory` (data and search), `chatcraft-matrix::inventory` (room, snapshots, photos) and `chatcraft-app::ui::inventory` (screen). `chatcraft --demo --inventory` shows 500 sample crates without a server.
+
+`cargo run -p chatcraft-matrix --example inventory_e2e` tests it between two people on real homeservers. It passed on two federated Synapse servers with 500 crates and 1,000 photos: starting, import, someone joining later, a second device that was never verified, moving, 40 simultaneous moves of one crate, restart, and that members without rights cannot rename.
+
+Where ChatCraft differs from the design above:
+
+- A snapshot names the newest event it contains, and readers go back to that event. Changes sent while a snapshot is written are therefore not lost.
+- A new snapshot is written after 300 events, after someone joins, or when a device asks because it has no key. This needs a keeper whose app has the inventory open, or who opens it later. Nothing is rewritten when a member leaves; they keep what they had.
+- Unsent changes are kept on the device and sent when the inventory is next opened or the connection returns.
+- The snapshot is not cached, so opening an inventory needs a connection.
+
+Not built: scanning and printing QR labels, sharing outside the channel, export, recovery when every device lost its keys.

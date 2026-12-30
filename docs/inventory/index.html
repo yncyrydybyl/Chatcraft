@@ -115,7 +115,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;v
 <table class="stack"><thead><tr><th>Client</th><th>What works</th></tr></thead><tbody>
 <tr><td><b>Element Web</b></td><td>Full widget. Its current source gives widget frames camera access and allows full screen.</td></tr>
 <tr><td><b>Element X</b></td><td>No widgets as of October 2026. Bot commands work, and labels and bot links open the same web app in the browser.</td></tr>
-<tr><td><b>ChatCraft</b></td><td>It is pure egui with no web view, so a web widget cannot run inside it. It needs its own inventory screen, plus <code>/kiste</code> next to the existing slash commands. Camera scanning would be new work.</td></tr></tbody></table></div>
+<tr><td><b>ChatCraft</b></td><td>It is pure egui with no web view, so a web widget cannot run inside it. It now has its own inventory screen, plus <code>/inventory</code> and <code>/move</code>. Camera scanning is still missing.</td></tr></tbody></table></div>
 <div><h3>Keep the inventory out of room state</h3>
 <p>Storing each box as a Matrix state event looks elegant, but I recommend against it. State events are not encrypted, even in encrypted rooms, so the homeserver could read where valuable things are. Events are capped at 65,536 bytes, and thousands of boxes would burden every member's client.</p>
 <p>So the database is the source of truth and the room receives short messages such as "Mika moved K7M4 to Truck 1". The widget proves who you are through Matrix OpenID, a merged proposal.</p>

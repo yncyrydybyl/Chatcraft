@@ -53,6 +53,9 @@ pub fn show(app: &mut ChatApp, ui: &mut Ui) {
                     }
                     toggle(app, ui, "👥", "Member list", RightPanel::Members, &channel_id);
                     toggle(app, ui, "📌", "Pinned messages", RightPanel::Pins, &channel_id);
+                    if !channel.invited && widgets::icon_button(ui, &p, "📦", "Inventory: crates and what is in them", false).clicked() {
+                        app.open_inventory(&channel_id, String::new());
+                    }
                     if widgets::icon_button(ui, &p, "✉", "Invite people", false).clicked() {
                         app.dialog = Some(Dialog::Invite { channel: channel_id.clone(), user: String::new() });
                     }
@@ -134,6 +137,9 @@ fn timeline(app: &mut ChatApp, ui: &mut Ui, channel: &str) {
                 .filter(|(_, m)| m.thread_root.is_none() && (app.prefs.show_join_leave || !is_membership(m)))
                 .map(|(i, _)| i)
                 .collect();
+            // One line is enough for a run of messages this device cannot read.
+            let locked = |i: usize| t.messages[i].body == chatcraft_core::model::UNDECRYPTABLE;
+            let rows = rows.iter().enumerate().filter(|(n, i)| *n == 0 || !locked(**i) || !locked(rows[n - 1])).map(|(_, i)| *i).collect();
             (rows, t.loading, t.at_start)
         }
         None => (Vec::new(), true, false),

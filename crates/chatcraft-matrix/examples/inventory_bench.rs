@@ -39,7 +39,7 @@ fn set(pairs: &[(&str, String)]) -> BTreeMap<String, String> {
     pairs.iter().map(|(k, v)| ((*k).to_owned(), v.clone())).collect()
 }
 
-async fn upload_photos(room: &Room, dir: &Path) -> Result<(String, u64)> {
+async fn upload_photos(room: &Room, dir: &Path) -> Result<(Vec<Value>, u64)> {
     let mut files = Vec::new();
     let mut bytes = 0;
     let mut paths: Vec<_> = std::fs::read_dir(dir)?.map(|e| e.map(|e| e.path())).collect::<Result<_, _>>()?;
@@ -49,7 +49,7 @@ async fn upload_photos(room: &Room, dir: &Path) -> Result<(String, u64)> {
         bytes += data.len() as u64;
         files.push(json!({ "thumb": path.to_string_lossy().contains("-klein"), "file": inv::upload(room, &data).await? }));
     }
-    Ok((serde_json::to_string(&files)?, bytes))
+    Ok((files, bytes))
 }
 
 #[tokio::main]
@@ -76,7 +76,7 @@ async fn main() -> Result<()> {
 
     // Import: all photos, then one snapshot. Eight crates at a time.
     let t = Instant::now();
-    let photos: Vec<(String, (String, u64))> = stream::iter(&crates)
+    let photos: Vec<(String, (Vec<Value>, u64))> = stream::iter(&crates)
         .map(|c| {
             let (room, code) = (&room, c["code"].as_str().unwrap_or_default());
             let dir = Path::new(media).join("crates").join(code);
@@ -99,13 +99,17 @@ async fn main() -> Result<()> {
     for c in &crates {
         let code = s(&c["code"]);
         let tags: Vec<String> = c["tags"].as_array().context("tags")?.iter().map(s).collect();
-        put(&mut inventory, &code, set(&[("name", s(&c["name"])), ("note", s(&c["description"])), ("place", s(&c["place"])), ("tags", tags.join("\n")), ("photos", photos[&code].0.clone())]));
+        put(&mut inventory, &code, set(&[("name", s(&c["name"])), ("note", s(&c["description"])), ("place", s(&c["place"])), ("tags", tags.join("\n"))]));
+        for (n, p) in photos[&code].0.iter().enumerate() {
+            let field = if p["thumb"] == true { "thumb" } else { "photo" };
+            put(&mut inventory, &format!("{code}.p{n}"), set(&[("crate", code.clone()), (field, p["file"].to_string())]));
+        }
         for (n, i) in c["items"].as_array().context("items")?.iter().enumerate() {
             put(&mut inventory, &format!("{code}.{n}"), set(&[("crate", code.clone()), ("name", s(&i["name"])), ("note", s(&i["note"])), ("qty", i["quantity"].to_string())]));
         }
     }
     let t = Instant::now();
-    out["snapshot_kb"] = json!(inv::publish(&room, &inventory).await? / 1000);
+    out["snapshot_kb"] = json!(inv::publish(&room, &inventory, None).await? / 1000);
     out["publish_ms"] = json!(ms(t));
 
     // 50 later changes, as after a day of work.
@@ -124,7 +128,7 @@ async fn main() -> Result<()> {
         sync(&bob).await?;
         let t = Instant::now();
         match inv::open(&room_b).await {
-            Ok(i) if i.index().search("Lkw 9").len() == 50 => {
+            Ok(Some(inv::Opened { inventory: i, .. })) if i.index().search("Lkw 9").len() == 50 => {
                 out["first_open_ms"] = json!(ms(t));
                 break i;
             }
@@ -133,7 +137,7 @@ async fn main() -> Result<()> {
         }
     };
     out["bob_caught_up_ms"] = json!(ms(t));
-    ensure!(seen.len() == crates.len() * 21, "bob has {} records", seen.len());
+    ensure!(seen.len() == crates.len() * 25, "bob has {} records", seen.len());
     let t = Instant::now();
     inv::open(&room_b).await?;
     out["open_again_ms"] = json!(ms(t));
@@ -151,8 +155,8 @@ async fn main() -> Result<()> {
 
     // Pictures: the previews of a result page with 50 crates, then one full photo.
     let files = |code: &str, thumb: bool| -> Result<Vec<EncryptedFile>> {
-        let all: Vec<Value> = serde_json::from_str(seen.get(code, "photos").context("no photos")?)?;
-        all.into_iter().filter(|f| f["thumb"] == thumb).map(|f| Ok(serde_json::from_value(f["file"].clone())?)).collect()
+        let field = if thumb { "thumb" } else { "photo" };
+        (0..4).filter_map(|n| seen.get(&format!("{code}.p{n}"), field)).map(|f| Ok(serde_json::from_str(f)?)).collect()
     };
     let mut thumbs = Vec::new();
     for c in &crates[..50] {
@@ -185,7 +189,7 @@ async fn main() -> Result<()> {
         inv::send_op(&room_b, &Op { dev: "bob".into(), seq: n, at: now + 2_000_000 + n, id: "0100".into(), set: set(&[("place", place.clone())]) }).await?;
         loop {
             sync(&alice).await?;
-            if inv::open(&room).await?.get("0100", "place") == Some(place.as_str()) {
+            if inv::open(&room).await?.context("gone")?.inventory.get("0100", "place") == Some(place.as_str()) {
                 break;
             }
             ensure!(t.elapsed().as_secs() < 30, "change {n} never arrived");

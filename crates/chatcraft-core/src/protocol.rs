@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
+use crate::inventory::{Change, InventoryState};
 use crate::model::*;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -106,6 +107,16 @@ pub enum Command {
     /// Download media (`mxc://` or backend-specific URL) for display.
     FetchMedia { url: String },
 
+    /// Load a channel's inventory; answered by [`Event::Inventory`].
+    InventoryOpen { channel: ChannelId },
+    /// Start an empty inventory. Turns on encryption if it is off.
+    InventoryCreate { channel: ChannelId },
+    InventoryChange { channel: ChannelId, changes: Vec<Change> },
+    /// Add a picture from local disk (native only) to a crate.
+    InventoryPhoto { channel: ChannelId, id: String, path: String },
+    /// Add all crates of a JSON file on local disk (native only).
+    InventoryImport { channel: ChannelId, path: String },
+
     SetDisplayName(String),
     SetPresence { presence: Presence, status: Option<String> },
 }
@@ -149,6 +160,10 @@ pub enum Event {
     ReadUpTo { channel: ChannelId, message: MessageId },
 
     Media { url: String, data: Result<std::sync::Arc<Vec<u8>>, String> },
+
+    Inventory { channel: ChannelId, state: InventoryState },
+    /// Progress of a long inventory task; `None` when it ended.
+    InventoryBusy { channel: ChannelId, what: Option<String> },
 
     /// This account's devices/sessions.
     Devices { devices: Vec<DeviceInfo> },

@@ -101,6 +101,9 @@ pub struct Store {
 
     pub media: HashMap<String, MediaState>,
     pub accounts: Vec<crate::protocol::AccountInfo>,
+    pub inventories: HashMap<ChannelId, crate::inventory::InventoryState>,
+    /// Running inventory task per channel.
+    pub inventory_busy: HashMap<ChannelId, String>,
 
     /// This account's login sessions (security settings).
     pub devices: Vec<crate::protocol::DeviceInfo>,
@@ -312,6 +315,15 @@ impl Store {
                     Err(e) => MediaState::Failed(e),
                 };
                 self.media.insert(url, state);
+            }
+            Event::Inventory { channel, state } => {
+                self.inventories.insert(channel, state);
+            }
+            Event::InventoryBusy { channel, what } => {
+                match what {
+                    Some(what) => self.inventory_busy.insert(channel, what),
+                    None => self.inventory_busy.remove(&channel),
+                };
             }
             Event::Devices { devices } => self.devices = devices,
             Event::Recovery { enabled, verified, recovery_key } => {

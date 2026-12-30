@@ -29,6 +29,7 @@ use matrix_sdk::{
     Client, Room,
     authentication::matrix::MatrixSession,
     config::SyncSettings,
+    deserialized_responses::EncryptionInfo,
     media::{MediaFormat, MediaRequestParameters},
     room::MessagesOptions,
     encryption::recovery::RecoveryState,
@@ -101,6 +102,7 @@ struct Backend {
     data_dir: PathBuf,
     emit: Emitter,
     client: Mutex<Option<Client>>,
+    inventories: Mutex<Arc<inventory::Inventories>>,
     shared: Arc<Mutex<Shared>>,
     sync_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
 }
@@ -114,6 +116,7 @@ pub fn connect(waker: Waker, data_dir: PathBuf) -> BackendHandle {
             let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("tokio runtime");
             let backend = Arc::new(Backend {
                 data_dir,
+                inventories: Mutex::new(inventory::Inventories::new(port.emitter())),
                 emit: port.emitter(),
                 client: Mutex::new(None),
                 shared: Arc::default(),
@@ -200,6 +203,11 @@ fn command_label(cmd: &Command) -> &'static str {
         Command::SetupRecovery => "Setting up recovery",
         Command::RecoverWithKey { .. } => "Recovering keys",
         Command::FetchMedia { .. } => "Media download",
+        Command::InventoryOpen { .. } => "Opening the inventory",
+        Command::InventoryCreate { .. } => "Starting the inventory",
+        Command::InventoryChange { .. } => "Changing the inventory",
+        Command::InventoryPhoto { .. } => "Adding the photo",
+        Command::InventoryImport { .. } => "Import",
         Command::SetDisplayName(_) => "Changing name",
         Command::SetPresence { .. } => "Setting status",
     }
@@ -229,6 +237,16 @@ fn sanitize(s: &str) -> String {
 impl Backend {
     async fn client(&self) -> Result<Client> {
         self.client.lock().await.clone().ok_or_else(|| anyhow!("not logged in"))
+    }
+
+    async fn inventories(&self) -> Arc<inventory::Inventories> {
+        self.inventories.lock().await.clone()
+    }
+
+    /// Forget the open inventories of the account that is leaving.
+    async fn close_inventories(&self) {
+        let fresh = inventory::Inventories::new(self.emit.clone());
+        std::mem::replace(&mut *self.inventories.lock().await, fresh).close();
     }
 
     async fn room(&self, id: &str) -> Result<Room> {
@@ -400,6 +418,17 @@ impl Backend {
                 let data = self.fetch_media(&url).await.map(Arc::new).map_err(|e| format!("{e:#}"));
                 self.emit.emit(Event::Media { url, data });
                 Ok(())
+            }
+            Command::InventoryOpen { channel } => self.inventories().await.load(&self.room(&channel).await?).await,
+            Command::InventoryCreate { channel } => self.inventories().await.create(&self.room(&channel).await?).await,
+            Command::InventoryChange { channel, changes } => {
+                self.inventories().await.change(&self.room(&channel).await?, changes).await
+            }
+            Command::InventoryPhoto { channel, id, path } => {
+                self.inventories().await.add_photo(&self.room(&channel).await?, &id, &path).await
+            }
+            Command::InventoryImport { channel, path } => {
+                self.inventories().await.import(&self.room(&channel).await?, &path).await
             }
             Command::SetDisplayName(name) => {
                 let client = self.client().await?;
@@ -590,6 +619,7 @@ impl Backend {
         }
         self.client.lock().await.take();
         *self.shared.lock().await = Shared::default();
+        self.close_inventories().await;
     }
 
     async fn restore(self: &Arc<Self>) -> Result<()> {
@@ -689,6 +719,7 @@ impl Backend {
         }
         let _ = tokio::fs::remove_file(active_file(&self.data_dir)).await;
         *self.shared.lock().await = Shared::default();
+        self.close_inventories().await;
         self.emit.emit(Event::LoggedOut);
         // Fall back to another signed-in account, if any.
         match self.saved_sessions().await.into_iter().next() {
@@ -745,10 +776,12 @@ impl Backend {
         let task = tokio::spawn(async move {
             let settings = SyncSettings::default().timeout(Duration::from_secs(30));
             let first = std::sync::atomic::AtomicBool::new(true);
+            let was_offline = Arc::new(std::sync::atomic::AtomicBool::new(false));
             let res = client
                 .sync_with_result_callback(settings, |res| {
                     let me = me.clone();
                     let first = first.swap(false, std::sync::atomic::Ordering::Relaxed);
+                    let was_offline = was_offline.clone();
                     async move {
                         match res {
                             Ok(resp) => {
@@ -759,10 +792,13 @@ impl Backend {
                                 if changed {
                                     me.publish_rooms().await;
                                 }
+                                let back = was_offline.swap(false, std::sync::atomic::Ordering::Relaxed);
+                                me.resume_inventories(&resp, back).await;
                                 me.emit.emit(Event::Sync(SyncStatus::Live));
                                 Ok(matrix_sdk::LoopCtrl::Continue)
                             }
                             Err(e) => {
+                                was_offline.store(true, std::sync::atomic::Ordering::Relaxed);
                                 me.emit.emit(Event::Sync(SyncStatus::Offline(e.to_string())));
                                 tokio::time::sleep(Duration::from_secs(5)).await;
                                 Ok(matrix_sdk::LoopCtrl::Continue)
@@ -779,12 +815,24 @@ impl Backend {
         Ok(())
     }
 
+    /// Catch up on rooms whose sync skipped events, or on all after a break.
+    async fn resume_inventories(&self, resp: &matrix_sdk::sync::SyncResponse, all: bool) {
+        let Ok(client) = self.client().await else { return };
+        let inventories = self.inventories().await;
+        for room in client.joined_rooms() {
+            if all || resp.rooms.joined.get(room.room_id()).is_some_and(|r| r.timeline.limited) {
+                inventories.resume(&room).await;
+            }
+        }
+    }
+
     fn install_handlers(self: &Arc<Self>, client: &Client) {
         let me = self.clone();
-        client.add_event_handler(move |ev: Raw<AnySyncTimelineEvent>, room: Room| {
+        client.add_event_handler(move |ev: Raw<AnySyncTimelineEvent>, room: Room, encryption: Option<EncryptionInfo>| {
             let me = me.clone();
             async move {
                 if let Ok(v) = serde_json::from_str::<serde_json::Value>(ev.json().get()) {
+                    me.inventories().await.receive(&room, &v, encryption.is_some()).await;
                     me.ingest(room.room_id().as_str(), &v).await;
                 }
             }

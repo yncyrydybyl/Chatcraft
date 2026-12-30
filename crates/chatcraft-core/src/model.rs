@@ -15,6 +15,9 @@ pub type MessageId = String;
 /// Milliseconds since the Unix epoch.
 pub type Timestamp = u64;
 
+/// Text shown in place of a message that this device has no key for.
+pub const UNDECRYPTABLE: &str = "🔒 Unable to decrypt this message yet. Verify this device to read history.";
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct User {
     pub id: UserId,

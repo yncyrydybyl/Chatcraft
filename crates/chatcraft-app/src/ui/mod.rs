@@ -4,6 +4,7 @@ pub mod chat;
 pub mod composer;
 pub mod dialogs;
 pub mod emoji;
+pub mod inventory;
 pub mod login;
 pub mod markdown;
 pub mod members;
@@ -20,6 +21,12 @@ use crate::app::{ChatApp, Dialog, RightPanel};
 pub fn shell(app: &mut ChatApp, ui: &mut egui::Ui) {
     shortcuts(app, ui.ctx());
     let p = app.palette;
+
+    if app.inventory.channel.is_some() {
+        egui::CentralPanel::no_frame().frame(Frame::new().fill(p.chat)).show(ui, |ui| inventory::show(app, ui));
+        dialogs::show(app, ui.ctx());
+        return;
+    }
 
     egui::Panel::left("rail")
         .exact_size(72.0)
@@ -70,7 +77,7 @@ fn shortcuts(app: &mut ChatApp, ctx: &egui::Context) {
     if k {
         app.dialog = Some(Dialog::QuickSwitch { query: String::new(), selected: 0 });
     }
-    if esc && app.dialog.is_none() && app.emoji.is_none() {
+    if esc && app.inventory.channel.is_none() && app.dialog.is_none() && app.emoji.is_none() {
         if app.editing.take().is_some() {
             app.drafts.remove(app.channel.as_deref().unwrap_or_default());
         } else {

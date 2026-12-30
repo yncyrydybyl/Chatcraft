@@ -886,6 +886,7 @@ dependencies = [
  "chatcraft-core",
  "flate2",
  "futures-util",
+ "image",
  "matrix-sdk",
  "mime",
  "serde",

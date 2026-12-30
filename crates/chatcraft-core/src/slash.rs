@@ -16,6 +16,10 @@ pub enum Slash {
     Dm(String),
     CreateChannel { name: String, kind: ChannelKind },
     Status(Presence),
+    /// Open the inventory, optionally with a search.
+    Inventory(String),
+    /// Move a crate to another place.
+    Move { id: String, place: String },
     Help,
     Unknown(String),
 }
@@ -42,6 +46,8 @@ pub const COMMANDS: &[SlashSpec] = &[
     SlashSpec { name: "create", args: "<name>", help: "Create a text channel in this server" },
     SlashSpec { name: "voice", args: "<name>", help: "Create a voice channel in this server" },
     SlashSpec { name: "status", args: "online|idle|dnd|invisible", help: "Set your presence" },
+    SlashSpec { name: "inventory", args: "[search]", help: "Open this channel's crates" },
+    SlashSpec { name: "move", args: "<crate> <place>", help: "Record where a crate is now" },
     SlashSpec { name: "help", args: "", help: "List commands" },
 ];
 
@@ -97,6 +103,11 @@ pub fn parse(input: &str) -> Option<Slash> {
             "invisible" | "offline" => Slash::Status(Presence::Offline),
             _ => Slash::Unknown(input.to_owned()),
         },
+        "inventory" | "inv" => Slash::Inventory(arg.to_owned()),
+        "move" if arg.contains(char::is_whitespace) => {
+            let (id, place) = arg.split_once(char::is_whitespace).unwrap_or_default();
+            Slash::Move { id: id.to_uppercase(), place: place.trim().to_owned() }
+        }
         "help" | "?" => Slash::Help,
         _ => Slash::Unknown(input.to_owned()),
     })
@@ -122,6 +133,9 @@ mod tests {
         assert_eq!(parse("/ban @a:x"), Some(Slash::Ban { user: "@a:x".into(), reason: None }));
         assert_eq!(parse("//not a command"), Some(Slash::Say { body: "/not a command".into(), kind: MessageKind::Text }));
         assert_eq!(parse("/status dnd"), Some(Slash::Status(Presence::DoNotDisturb)));
+        assert_eq!(parse("/inv hdmi"), Some(Slash::Inventory("hdmi".into())));
+        assert_eq!(parse("/move 00a3 Hall 3"), Some(Slash::Move { id: "00A3".into(), place: "Hall 3".into() }));
+        assert!(matches!(parse("/move 00a3"), Some(Slash::Unknown(_))));
         assert!(matches!(parse("/wat"), Some(Slash::Unknown(_))));
         assert!(matches!(parse("/me"), Some(Slash::Unknown(_))));
     }
