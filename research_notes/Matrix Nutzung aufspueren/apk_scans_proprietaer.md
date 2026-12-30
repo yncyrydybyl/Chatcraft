@@ -174,9 +174,9 @@ Signaturen sind gültig, aber nur bei Reddit mit einem offiziellen Fingerabdruck
 | `com.rise_world.epa.kaufmaennischeKrankenkasse` | 3.3.1 | Matrix (Trixnity) | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
 | `com.infinite.netsfere` | 6.13.0 | keine Spur | CN=Kris Rande, OU="Infinite Convergence Solutions, Inc.", O="Infinite  |
 | `com.unitel.mocha.app` | 343 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
-| `de.aok.digen` | 3.0.14 | Matrix | CN=Tobias Fiebiger, OU=Referat Apps, O=AOK Bundesverband, L=Berlin, ST |
+| `de.aok.digen` | 3.0.14 | Matrix (Trixnity) | CN=Tobias Fiebiger, OU=Referat Apps, O=AOK Bundesverband, L=Berlin, ST |
 | `de.bwi.bwmessenger` | 2.29.1 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
-| `de.barmer.ecare` | 3.5.3 | Matrix | CN=Barmer GEK, OU=Barmer GEK, O=Barmer GEK, L=Barmer GEK, ST=Barmer GE |
+| `de.barmer.ecare` | 3.5.3 | Matrix (Trixnity) | CN=Barmer GEK, OU=Barmer GEK, O=Barmer GEK, L=Barmer GEK, ST=Barmer GE |
 | `de.bayern.stmuk.messenger.android` | 7.0.1 | Matrix | CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, |
 | `de.cherry.tim.urovision` |  | nicht geladen |  |
 | `de.concat.timessengerprobyconcat` |  | nicht geladen |  |
@@ -211,3 +211,9 @@ KKH wurde zuerst übersehen; der Hinweis stand in der Lizenzliste der App (Trixn
 - LaoApp: `m.laoid.verification_request`, `m.contact_sync`, `m.media_contents`
 - Twake: `app.twake.chat.folders`, `app.twake.chat.meeting`, `app.twake.chat.voice_room`, `app.twake.chat.notes_room`
 - Next: `m.room.ephemeral_local`
+
+## Große Anbieter (APKPure)
+
+- Keine Spur: Facebook, Messenger, WhatsApp, Instagram, Google Messages, Google Chat, Google Meet, Teams, Outlook, Slack, Discord, Telegram, Signal, Viber, Zoom, LinkedIn, Snapchat. Verpackter oder verschleierter Code kann Spuren verbergen.
+- Nextcloud Talk: enthält die Verschlüsselungsbibliothek vodozemac, aber keine Spur des Matrix-Protokolls.
+- Nicht geladen: Webex, Wickr, drei geratene Palantir-Paketnamen.
