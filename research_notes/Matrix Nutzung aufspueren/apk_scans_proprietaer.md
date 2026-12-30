@@ -317,3 +317,8 @@ KKH wurde zuerst übersehen; der Hinweis stand in der Lizenzliste der App (Trixn
 - `vault.pm_room`
 - `vault.registry`
 - `vault_favorites`
+
+### Viettel-Familie, Nachtrag
+
+- com.mytel.myid | 95 MB | no sign of Matrix 
+- com.metfone.selfcare | 170 MB | no sign of Matrix 
