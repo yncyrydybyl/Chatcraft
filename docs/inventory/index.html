@@ -62,7 +62,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;v
 </style></head><body>
 <section class="band hero" id="try"><div class="in">
 <h1>Kiste: find, pack and lend boxes from a Matrix room</h1>
-<p>The room is the crew, the history and the access list. The label opens the box. Everything can be done in the full-screen widget or by typing to the bot. Both sides below work on the same data, so try either.</p>
+<p>A Matrix front end for box inventories, meant to extend the crates system c-base already runs. The room is the crew, the history and the access list. The label opens the box. Everything can be done in the full-screen widget or by typing to the bot. Both sides below work on the same data, so try either.</p>
 <div class="ctl"><label for="space">Whose boxes<select id="space"></select></label><label for="role">You are<select id="role"></select></label></div>
 <div class="app">
 <div class="chat"><header id="room"></header><div id="log" aria-live="polite"></div><div class="chips" id="chips"></div>
@@ -89,11 +89,11 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;v
 <div><h3>Work without network</h3><p>Cellars and halls have none. Scans queue on the phone with their time and sync later. If two people moved the same box, the later scan wins and both stay in the history.</p></div>
 </div></div></section>
 
-<section class="band" id="compare"><div class="in"><h2>Shelf and Rentman do events best. I found none that uses chat for access.</h2>
+<section class="band" id="compare"><div class="in"><h2>c-base already runs a crate system. Its gap is chat, lending and photos.</h2>
 <p>Read from official pages and, where the code is public, from the source on 30 December 2026. "Not found" means I did not find it there, which is weaker than "does not exist".</p>
 <table class="stack" id="cmp"><thead><tr><th>Tool</th><th>Box in box</th><th>QR labels</th><th>Lending</th><th>Event booking</th><th>Access rights</th><th>Take from it</th></tr></thead><tbody></tbody></table>
 <p style="margin-top:18px"><b>Offline and photo recognition.</b> Sortly advertises offline use; Grocy says plainly that it has none. I found no official claim of recognising items from photos in any tool here. Reviews of Sortly contradict each other on this. Newer home apps such as Vorby and Manifest advertise it, but I only have their own marketing for that.</p>
-<p><b>Why not just install one?</b> If you only need home storage, use Homebox today. If you only need lending and bookings, use Shelf. Building is justified by the combination: chat as interface and access list, boxes shared across organisations, and events. Homebox can send notifications outwards, but I found no two-way chat control.</p>
+<p><b>What to use.</b> For c-base, extend crates and do not build a rival. If you only need home storage, use Homebox today. If you only need lending and bookings, use Shelf. What none of them offers is chat as interface and access list across organisations. Homebox can send notifications outwards, but I found no two-way chat control.</p>
 </div></section>
 
 <section class="band alt" id="rights"><div class="in"><h2>If you are in the room, you have access</h2>
@@ -127,38 +127,44 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;v
 <div><h3>Later: "which box is this from?"</h3><p>Hold up a stray power supply and see similar known items. It suits return day and lost property, and needs a stock of photos first.</p></div>
 </div><p style="margin-top:20px">Photos of storage rooms are sensitive. Recognition should run on hardware the group controls, be switched on per room, and stay off for private boxes. Location data is stripped from pictures on upload.</p></div></section>
 
-<section class="band" id="hook"><div class="in"><h2>c-base can be connected directly. CCC is several systems.</h2>
-<p>I checked public code and pages, not the internal networks. I found no public hardware inventory at either; ask the people who run the storage before assuming there is none.</p>
+<section class="band" id="hook"><div class="in"><h2>Start from crates, the system c-base already uses</h2>
+<p><b>Correction, 30 December 2026.</b> An earlier version of this page said c-base had no public hardware inventory. That was wrong. <b>crates</b> is live at crates.c-base.org, with public code in the <code>c-logistics</code> repository, begun in November 2026 and changed as recently as 27 December.</p>
+<div class="g2" style="margin-bottom:24px"><div><h3>crates already does</h3><ul><li>Numbered crates with contents, photos, places and responsible members</li><li>QR and NFC labels at <code>crates.c-base.org/&lt;ID&gt;</code>, printed on Brother label printers</li><li>Scan modes for loading and unloading, event and transport tags, packing lists as print, CSV or Markdown</li><li>c-base login, a manager role, full history with restore, reminder mails</li></ul></div>
+<div><h3>Kiste could add</h3><ul><li>The Matrix bot, room messages and widget</li><li>Lending of single items, with approval</li><li>Nesting, offline scans and photo suggestions</li><li>A finder page. c-base decided that scans need a login, so this is their call.</li></ul><p>There is no general API yet. The first step is agreeing on a small one with the two people committing to crates.</p></div></div>
+<p>I checked public code and pages, not internal networks. Projects on GitLab.com and the CCC event company's GitLab could not be read.</p>
 <table class="stack"><thead><tr><th>System</th><th>What exists</th><th>How Kiste uses it</th></tr></thead><tbody>
 <tr><td><b>c-base login</b></td><td>OAuth2 identity provider. c-beam already accepts its signed tokens.</td><td>Link a Matrix ID to a crew account once; keep crew-only stores crew-only.</td></tr>
 <tr><td><b>CBAG3 artefact guide</b></td><td>Web guide with QR markers on artefacts. A <code>qrCode</code> field is still on its to-do list. Last commit 2022, MIT licence.</td><td>Link to an artefact, never copy it. Let existing markers be scanned in Kiste too.</td></tr>
 <tr><td><b>c-beam</b></td><td>JSON-RPC with <code>artefact_list</code>, <code>add_mission</code> and MQTT, reachable only on the internal network. Active in November 2026.</td><td>Broken item becomes a mission. Announce loans and returns over MQTT. The connector must run inside c-base.</td></tr>
 <tr><td><b>Member tags</b></td><td>c-beam looks up RFID tags in the crew directory.</td><td>Borrowing terminal by the shelf: tap tag, scan box, done.</td></tr>
+<tr><td><b>wink</b></td><td>Inventory and transport planning of c3voc, the CCC video team. Cases, items, events and checklists. Development moved from GitHub to their own Forgejo. Its README says there is no real API, only JSON views.</td><td>Read cases and checklists, and learn from years of real event use before designing the packing flow.</td></tr>
 <tr><td><b>C3LF system 3</b></td><td>CCC lost and found. REST API with events, boxes and photographed items, token login, rights per event. Very active this week during 40C3.</td><td>Read box and item records per event, and offer "is this ours?" matching for lost crew kit. Its boxes are flat, so nesting stays in Kiste.</td></tr>
 <tr><td><b>c3loc</b></td><td>Event logistics team. Requests go through a mail-based ticket system.</td><td>Export crate and pallet lists they can use. No API found.</td></tr>
 <tr><td><b>Engelsystem</b></td><td>Volunteer shifts. Can use external OpenID Connect logins.</td><td>Later: give the angels on a teardown shift temporary access. No API confirmed.</td></tr></tbody></table>
 <div class="g2" style="margin-top:24px"><div><h3>Two things to respect</h3><p>I found no licence file in the C3LF repository, so talk to its API but ask before reusing code. Engelsystem states that it accepts no contributions made with AI assistance, so connect from outside and send no patches from this project.</p></div>
 <div><h3>A shared format is worth more than connectors</h3><p>A small open export of boxes, items and packing lists would let c-base, an Erfa and an event crew hand crates to each other while each runs its own server.</p></div></div></div></section>
 
-<section class="band alt" id="plan"><div class="in"><h2>Build the packing loop first</h2>
-<div class="steps"><div><b>1. Boxes that can be found</b>Service, bot, web app, labels, search, move, roles from the room. Test with one real Umzug.</div><div><b>2. Lending and events</b>Loans, approvals, packing lists, return check, offline queue. Test with one crate set at c-base.</div><div><b>3. Connections</b>c-base login, missions, CBAG3 links, C3LF reading, ChatCraft screen.</div><div><b>4. Recognition</b>Draft lists from photos, then "which box is this from?"</div></div>
+<section class="band alt" id="plan"><div class="in"><h2>Put chat on crates before building anything new</h2>
+<div class="steps"><div><b>1. Bot on top of crates</b>Agree an API with the crates people, then find, show, tag and announce from a Matrix room. Test at c-base.</div><div><b>2. Lending and return check</b>Loans, approvals, widget, offline queue. Contribute to crates where they want it.</div><div><b>3. Beyond c-base</b>Personal boxes and Umzug, other crews, missions, wink and C3LF reading, ChatCraft screen.</div><div><b>4. Recognition</b>Draft lists from photos, then "which box is this from?"</div></div>
 <div class="g2"><div><h3>How to tell it works</h3><ul><li>A new person labels and files a box in under a minute.</li><li>Someone who did not pack finds an item in under 15 seconds.</li><li>After an event, every missing item has a last holder.</li><li>After three months, 9 of 10 random boxes are where the list says.</li></ul><p>These are proposed targets, not measurements.</p></div>
 <div><h3>What could sink it</h3><ul><li><b>Nobody keeps it up to date.</b> Hence photo-only boxes and scan-to-place.</li><li><b>The connection to one server.</b> Labels must open even if the domain moves, so the code is printed as well.</li><li><b>Naming and shaming.</b> A public list of late borrowers will be avoided. Reminders go by direct message first.</li><li><b>Loan history is personal data.</b> Delete names after a set time.</li></ul></div></div></div></section>
 
 <section class="band" id="ask"><div class="in"><h2>Decisions I need from you</h2><div class="g3">
-<div class="q"><h3>Who is first?</h3><p>I suggest your own boxes, then one c-base crate set. It proves the basics before asking a crew to change habits.</p></div>
-<div class="q"><h3>Web app or ChatCraft first?</h3><p>I suggest the web app. It serves Element, phones and labels at once. ChatCraft follows as the native client.</p></div>
-<div class="q"><h3>Who can we talk to?</h3><p>Names at c-base for storage and login, and at C3LF for API access. Those conversations could change this plan.</p></div>
+<div class="q"><h3>Extend crates, or stand alone?</h3><p>I now suggest extending crates. Its data, labels and users already exist. Standing alone only makes sense if personal use matters more to you.</p></div>
+<div class="q"><h3>Web app or ChatCraft first?</h3><p>crates already is the web app, so I suggest the bot first, then crates as a widget. ChatCraft follows as the native client.</p></div>
+<div class="q"><h3>Who can we talk to?</h3><p>The people behind crates come first, then c3voc for wink and C3LF for API access. Those conversations could change this plan.</p></div>
 </div></div></section>
 <section class="band alt" id="src"><div class="in"><h2>Sources</h2>
 <p>Tools: <a href="https://github.com/sysadminsmedia/homebox">Homebox source</a>, <a href="https://www.shelf.nu/features">Shelf features</a>, <a href="https://github.com/Shelf-nu/shelf.nu">Shelf source</a>, <a href="https://snipeitapp.com/features">Snipe-IT</a>, <a href="https://docs.inventree.org/en/stable/">InvenTree</a>, <a href="https://docs.part-db.de/">Part-DB</a>, <a href="https://www.sortly.com/features/">Sortly features</a>, <a href="https://www.sortly.com/pricing/">Sortly prices</a>, <a href="https://rentman.io/pricing">Rentman</a>, <a href="https://grocy.info/">Grocy</a>, <a href="https://vorby.com/blog/best-home-inventory-app">Vorby</a>, <a href="https://manifestme.me/blog/best-home-inventory-apps">Manifest</a>.</p>
 <p>Matrix: <a href="https://github.com/element-hq/element-web">Element Web source</a>, <a href="https://github.com/element-hq/element-meta/issues/1915">Element X feature status</a>, <a href="https://github.com/matrix-org/matrix-spec-proposals/pull/1960">MSC1960</a>, <a href="https://github.com/matrix-org/matrix-spec-proposals/pull/2762">MSC2762</a>, <a href="https://github.com/matrix-org/matrix-spec-proposals/pull/4391">MSC4391</a>, <a href="https://github.com/matrix-org/matrix-spec-proposals/pull/4362">MSC4362 on encrypted state</a>, <a href="https://spec.matrix.org/latest/client-server-api/#size-limits">event size limit</a>.</p>
-<p>c-base and CCC: <a href="https://github.com/c-base/c-beam">c-beam</a>, <a href="https://github.com/c-base/cbag3">CBAG3</a>, <a href="https://wiki.c-base.org/dokuwiki/projects:mqtt">c-base MQTT</a>, <a href="https://git.hannover.ccc.de/c3lf/c3lf-system-3">C3LF system 3</a>, <a href="https://c3loc.de/">c3loc</a>, <a href="https://engelsystem.de/">Engelsystem</a>, <a href="https://github.com/engelsystem/engelsystem/blob/main/README.md">Engelsystem contribution rules</a>.</p>
+<p>c-base and CCC: <a href="https://github.com/c-base/c-logistics">crates source (c-logistics)</a>, <a href="https://crates.c-base.org/">crates</a>, <a href="https://github.com/voc/wink">wink</a>, <a href="https://github.com/c-base/c-beam">c-beam</a>, <a href="https://github.com/c-base/cbag3">CBAG3</a>, <a href="https://wiki.c-base.org/dokuwiki/projects:mqtt">c-base MQTT</a>, <a href="https://git.hannover.ccc.de/c3lf/c3lf-system-3">C3LF system 3</a>, <a href="https://c3loc.de/">c3loc</a>, <a href="https://engelsystem.de/">Engelsystem</a>, <a href="https://github.com/engelsystem/engelsystem/blob/main/README.md">Engelsystem contribution rules</a>.</p>
 </div></section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>{
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const CMP=[
+['crates (c-base)','No licence file found','No, flat crates','y|Yes, plus NFC','n|Not found','Event tags and packing lists','Member or manager','Scan modes: load, unload, tag, select'],
+['wink (c3voc)','Two-clause BSD-style terms','Items in cases','n|Not found','n|Not found','Events and checklists','No login code found','Checklist line: checked, missing or broken'],
 ['Homebox','AGPL, self-hosted','y|Yes','y|Yes','n|Not found','n|Not found','User or owner per group','Scanner that shows box contents over the live camera picture'],
 ['Shelf','AGPL, or hosted from $0','y|Nested places, flat kits','y|Yes','y|Yes','y|Yes, Team plan if hosted','Five roles','Partial return: "three of five came back"'],
 ['Snipe-IT','AGPL, self-hosted','y|Nested places','y|Yes','y|Yes','Reserve for a date','Fine-grained groups','Borrower accepts the terms on checkout'],
