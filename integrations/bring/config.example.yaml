@@ -1,0 +1,41 @@
+# Nach data/config.yaml kopieren. maubot ergänzt fehlende Optionen beim Start.
+user:
+    credentials:
+        id: "@bring:example.org"
+        homeserver: https://matrix.example.org
+        access_token: ""
+        # Gerät, zu dem das Token gehört. Damit funktionieren verschlüsselte Räume.
+        device_id: ""
+    sync: true
+    autojoin: true
+    displayname: Bring!
+    avatar_url: disable
+    ignore_initial_sync: true
+    # false: Befehle, die während eines Neustarts kamen, werden nachgeholt
+    ignore_first_sync: false
+server:
+    hostname: 0.0.0.0
+    port: 8080
+    base_path: /
+    # Öffentliche HTTPS-Adresse für Widget und Login-Seite
+    public_url: https://bring.example.org
+database: sqlite:/data/bot.db
+# Vor dem ersten Start ändern, danach nicht mehr
+crypto_db_pickle_key: bitte-aendern
+plugin_config:
+    poll_interval: 60
+    announce: true
+    openid_servers: {}
+logging:
+    version: 1
+    formatters:
+        plain:
+            format: "%(asctime)s %(levelname)s %(name)s: %(message)s"
+    handlers:
+        console:
+            class: logging.StreamHandler
+            formatter: plain
+    root:
+        # Nicht DEBUG: dann landen Listeninhalte und Login-Links im Log
+        level: INFO
+        handlers: [console]

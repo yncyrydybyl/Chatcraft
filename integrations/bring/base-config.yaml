@@ -1,0 +1,11 @@
+# Sicherheitsnetz: so oft (Sekunden) werden verknüpfte Listen abgefragt.
+# Änderungen aus der Bring!-App kommen normalerweise sofort per MQTT-Push.
+poll_interval: 60
+# Änderungen, die außerhalb des Raums passieren, als Notice in den Raum schreiben?
+announce: true
+# Widget-Logins werden per Matrix-OpenID geprüft. Der Homeserver des Bots ist immer
+# erlaubt; Nutzer anderer Server brauchen hier einen Eintrag.
+#   example.org: https://matrix.example.org
+openid_servers: {}
+# Nur zum Testen gegen einen Fake-Server ändern.
+bring_url: https://api.getbring.com/rest/

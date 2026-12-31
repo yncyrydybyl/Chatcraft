@@ -1,0 +1,3 @@
+maubot[encryption]==0.6.1
+bring-api==1.2.0
+aiosqlite

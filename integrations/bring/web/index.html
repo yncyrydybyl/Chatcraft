@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Einkaufsliste</title>
+<style>
+  :root { color-scheme: light dark; --accent: #2f7d74; --line: #8884; }
+  :root[data-theme=light] { color-scheme: light; }
+  :root[data-theme=dark] { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { font: 16px/1.4 system-ui, sans-serif; margin: 0 auto; padding: 16px; max-width: 560px;
+         background: Canvas; color: CanvasText; }
+  h1 { font-size: 20px; margin: 0 0 12px; overflow-wrap: anywhere; }
+  h2 { font-size: 14px; margin: 24px 0 4px; opacity: .75; }
+  form { display: flex; flex-wrap: wrap; gap: 8px; }
+  input { flex: 1 1 180px; min-width: 0; }
+  input, button { font: inherit; min-height: 44px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); }
+  button { cursor: pointer; background: none; color: inherit; }
+  form button { background: var(--accent); border-color: var(--accent); color: #fff; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+  ul { list-style: none; margin: 8px 0; padding: 0; }
+  li { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
+  li .main { flex: 1; text-align: left; border: 0; overflow-wrap: anywhere; min-width: 0; }
+  li .rm { border: 0; min-width: 44px; opacity: .7; }
+  small { opacity: .75; }
+  #recently .main { opacity: .75; }
+  #status { min-height: 1.4em; margin: 8px 0; }
+</style>
+</head>
+<body>
+<h1 id="title">Einkaufsliste</h1>
+<p id="status" role="status">Verbinde …</p>
+
+<form id="login" hidden>
+  <p>Mit deinem Bring!-Konto einloggen. Es wird mit <b id="mxid"></b> verbunden.
+     Das Passwort wird nicht gespeichert.</p>
+  <input name="mail" type="email" placeholder="E-Mail" aria-label="E-Mail" autocomplete="username" required>
+  <input name="password" type="password" placeholder="Passwort" aria-label="Passwort" autocomplete="current-password" required>
+  <button>Einloggen</button>
+</form>
+
+<section id="join" hidden>
+  <p>Welche Liste soll dieser Raum benutzen? Alle im Raum können sie dann sehen und ändern.</p>
+  <ul id="lists"></ul>
+  <form>
+    <input name="target" placeholder="… oder Einladungslink" aria-label="Einladungslink" required>
+    <button>Beitreten</button>
+  </form>
+</section>
+
+<section id="list" hidden>
+  <form>
+    <input name="text" placeholder="Milch (2 l), Brot" aria-label="Artikel hinzufügen" autocomplete="off" required>
+    <button>Hinzufügen</button>
+  </form>
+  <ul id="purchase"></ul>
+  <h2 id="recentlyTitle">Zuletzt gekauft</h2>
+  <ul id="recently"></ul>
+</section>
+
+<script src="matrix-widget-api.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -163,6 +163,11 @@ tolerates unknown fields and is unit-tested without a homeserver.
 cargo test --workspace
 ```
 
+## Integrations
+
+- [`integrations/bring`](integrations/bring): use a [Bring!](https://www.getbring.com) shopping list from a
+  Matrix room, with commands or a widget. A separate maubot plugin (AGPL-3.0-or-later), not part of the app.
+
 ## Roadmap / not yet implemented
 
 Tested against a real homeserver, [ESS Community](checks/ess/README.md): 23 of 23 smoke steps pass (login through MAS, servers, invites, messages, threads, reactions, uploads, encrypted DMs, session restore).

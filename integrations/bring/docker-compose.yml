@@ -1,0 +1,8 @@
+services:
+  bring-bridge:
+    build: .
+    restart: unless-stopped
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:8080:8080" # dahinter ein Reverse-Proxy mit HTTPS
