@@ -76,6 +76,8 @@ Any channel can hold crates: what is in them, where they are, who has them, with
 channel header, or type `/inventory hdmi` or `/move 00A3 Hall 3`. Everything is end-to-end encrypted and
 searched on your device. Members can move crates, moderators can change everything.
 `cargo run --release -- --demo --inventory` shows 500 sample crates.
+It also runs as a widget in Element and can be linked to a c-base crates site:
+[integrations/django-crates](integrations/django-crates/README.md).
 How it works: [docs/inventory/matrix-store](docs/inventory/matrix-store/README.md).
 
 ### Web build (demo backend)

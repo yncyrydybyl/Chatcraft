@@ -66,7 +66,7 @@ use chatcraft_core::protocol::{self, AccountInfo, BackendHandle, Command, Device
 use crate::convert::Converted;
 
 /// Prefix marking an encrypted attachment; followed by the `file` JSON.
-pub const ENCRYPTED_MEDIA_PREFIX: &str = "mxc-encrypted:";
+pub const ENCRYPTED_MEDIA_PREFIX: &str = chatcraft_core::inventory::events::ENCRYPTED_FILE;
 
 #[derive(Serialize, Deserialize)]
 struct SavedSession {
@@ -421,15 +421,9 @@ impl Backend {
             }
             Command::InventoryOpen { channel } => self.inventories().await.load(&self.room(&channel).await?).await,
             Command::InventoryCreate { channel } => self.inventories().await.create(&self.room(&channel).await?).await,
-            Command::InventoryChange { channel, changes } => {
-                self.inventories().await.change(&self.room(&channel).await?, changes).await
-            }
-            Command::InventoryPhoto { channel, id, path } => {
-                self.inventories().await.add_photo(&self.room(&channel).await?, &id, &path).await
-            }
-            Command::InventoryImport { channel, path } => {
-                self.inventories().await.import(&self.room(&channel).await?, &path).await
-            }
+            Command::InventoryChange { channel, changes } => self.inventories().await.change(&self.room(&channel).await?, changes).await,
+            Command::InventoryPhoto { channel, id, picture } => self.inventories().await.add_photo(&self.room(&channel).await?, &id, picture).await,
+            Command::InventoryImport { channel, path } => self.inventories().await.import(&self.room(&channel).await?, &path).await,
             Command::SetDisplayName(name) => {
                 let client = self.client().await?;
                 client.account().set_display_name(Some(&name)).await?;

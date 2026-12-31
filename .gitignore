@@ -2,3 +2,4 @@
 /dist
 *.log
 checks/craft-anything/results/project.cany/
+integrations/django-crates/crates_matrix/static/

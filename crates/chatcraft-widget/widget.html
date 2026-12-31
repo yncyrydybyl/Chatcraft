@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Nothing but this site: what the crates contain must not leave the page. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:">
+  <!-- Element starts to talk when this page has loaded; preloading makes it wait for the program. -->
+  <link rel="preload" href="chatcraft_bg.wasm" as="fetch" type="application/wasm" crossorigin>
+  <title>Inventory</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #14161c; overflow: hidden; }
+    canvas { width: 100%; height: 100%; display: block; }
+    p { position: absolute; inset: 40% 20px auto; text-align: center; color: #aab; font: 15px system-ui, sans-serif; }
+  </style>
+</head>
+<body>
+  <canvas id="chatcraft_canvas"></canvas>
+  <p id="note">Loading the inventory…</p>
+  <script type="module" src="widget.js"></script>
+</body>
+</html>

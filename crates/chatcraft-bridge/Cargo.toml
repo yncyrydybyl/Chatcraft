@@ -1,0 +1,15 @@
+[package]
+name = "chatcraft-bridge"
+description = "Keeps a Matrix inventory and a crates (c-logistics) site the same"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+chatcraft-core.workspace = true
+chatcraft-matrix.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ureq = { version = "3", features = ["json"] }

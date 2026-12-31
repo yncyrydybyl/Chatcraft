@@ -534,6 +534,7 @@ fn body(app: &mut ChatApp, ui: &mut Ui, dialog: Dialog) -> Outcome {
                     let backend = match app.backend_kind {
                         BackendKind::Matrix => "Matrix (matrix-sdk, SQLite store, E2EE)",
                         BackendKind::Demo => "Offline demo",
+                        BackendKind::Widget => "Widget in another Matrix client",
                         BackendKind::None => "None",
                     };
                     ui.label(RichText::new(format!("Backend: {backend}")).color(p.muted));

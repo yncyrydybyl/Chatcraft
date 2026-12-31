@@ -8,6 +8,11 @@ license.workspace = true
 
 [dependencies]
 serde.workspace = true
+fast_image_resize = { version = "6", features = ["image"], optional = true }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"], optional = true }
+
+[features]
+pictures = ["dep:fast_image_resize", "dep:image"]
 
 [dev-dependencies]
 serde_json.workspace = true

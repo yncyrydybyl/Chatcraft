@@ -215,6 +215,8 @@ pub struct ChatApp {
     pub pending_dialog: Option<Dialog>,
     pub row_cache: RowCache,
     pub inventory: crate::ui::inventory::View,
+    /// Pictures the person picked in the browser, each with its crate.
+    pub picked_photos: std::rc::Rc<std::cell::RefCell<Vec<(String, Vec<u8>)>>>,
     /// `/move` waiting for the inventory to load: channel, crate, place.
     pending_move: Option<(String, String, String)>,
     /// Open the demo inventory once its channel is there.
@@ -230,6 +232,8 @@ pub enum BackendKind {
     None,
     Demo,
     Matrix,
+    /// Inside another Matrix client: nothing but the inventory of its room.
+    Widget,
 }
 
 impl ChatApp {
@@ -273,6 +277,7 @@ impl ChatApp {
             pending_dialog: None,
             row_cache: RowCache::default(),
             inventory: Default::default(),
+            picked_photos: Default::default(),
             pending_move: None,
             start_in_inventory: false,
             stats: Default::default(),
@@ -298,7 +303,11 @@ impl ChatApp {
         // A web page can go straight to the demo inventory:
         // <canvas id="chatcraft_canvas" data-start="inventory">
         #[cfg(target_arch = "wasm32")]
-        if crate::canvas().is_some_and(|c| c.get_attribute("data-start").as_deref() == Some("inventory")) {
+        if let Some(setup) = chatcraft_widget::setup() {
+            app.prefs.theme = if setup.light { ThemeKind::Paper } else { ThemeKind::Slate };
+            app.backend = chatcraft_widget::connect(Self::waker(&cc.egui_ctx));
+            app.backend_kind = BackendKind::Widget;
+        } else if crate::canvas().is_some_and(|c| c.get_attribute("data-start").as_deref() == Some("inventory")) {
             app.start_demo(&cc.egui_ctx);
             app.start_in_inventory = true;
         }
@@ -490,6 +499,12 @@ impl ChatApp {
         }
         self.ensure_selection();
         self.finish_move();
+        if self.backend_kind == BackendKind::Widget
+            && self.inventory.channel.is_none()
+            && let Some(room) = self.store.channels.keys().next().cloned()
+        {
+            self.inventory = crate::ui::inventory::View::open(&room, String::new());
+        }
         if self.start_in_inventory && self.store.channels.contains_key(chatcraft_core::demo::STORAGE) {
             self.start_in_inventory = false;
             self.open_channel(chatcraft_core::demo::STORAGE);
@@ -774,7 +789,9 @@ impl ChatApp {
     fn ui_inner(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.pump(&ctx);
-        if self.store.me.is_none() {
+        if self.backend_kind == BackendKind::Widget && self.store.channels.is_empty() {
+            crate::ui::inventory::connecting(self, ui);
+        } else if self.store.me.is_none() {
             crate::ui::login::show(self, ui);
         } else {
             crate::ui::shell(self, ui);

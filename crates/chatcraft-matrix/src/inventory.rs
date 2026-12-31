@@ -15,22 +15,26 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use chatcraft_core::{
-    inventory::{Change, Inventory, InventoryState, KEEPER, Op},
-    protocol::{Emitter, Event},
+    inventory::{
+        Change, Inventory, InventoryState, KEEPER, Op,
+        events::{ENCRYPTED_FILE, LATEST, NEED, OP, SNAPSHOT, SNAPSHOT_AFTER},
+    },
+    picture::shrink,
+    protocol::{Emitter, Event, Picture},
 };
-use fast_image_resize::{FilterType, ResizeAlg, ResizeOptions, Resizer};
 use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 use futures_util::{StreamExt, TryStreamExt, future::BoxFuture, stream};
-use image::{DynamicImage, ImageDecoder, ImageReader, codecs::jpeg::JpegEncoder};
 use matrix_sdk::{
     Room,
+    deserialized_responses::RawAnySyncOrStrippedState,
     media::{MediaFormat, MediaRequestParameters},
     room::MessagesOptions,
     ruma::{
         EventId, OwnedEventId, OwnedTransactionId, UInt, UserId,
         api::{client::state::get_state_event_for_key::v3::Request as GetState, error::ErrorKind},
+        events::StateEventType,
         events::room::{EncryptedFile, MediaSource, power_levels::UserPowerLevel},
     },
 };
@@ -38,24 +42,28 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
-use crate::ENCRYPTED_MEDIA_PREFIX;
-
-const OP: &str = "org.chatcraft.inventory.op";
-const SNAPSHOT: &str = "org.chatcraft.inventory.snapshot";
-const LATEST: &str = "org.chatcraft.inventory.latest";
-/// Sent by a device without the key: "please write a snapshot I can read".
-const NEED: &str = "org.chatcraft.inventory.need";
 /// Refuse to unpack more than this, whatever the file claims.
 const MAX_UNPACKED: u64 = 512 * 1024 * 1024;
-/// Write a new snapshot after this many events, so opening stays quick.
-const SNAPSHOT_AFTER: usize = 300;
 
 /// Send one change. Sending it again has no further effect.
 pub async fn send_op(room: &Room, op: &Op) -> Result<()> {
     ensure_encrypted(room).await?;
     let txn = OwnedTransactionId::from(format!("inventory-{}-{}", op.dev, op.seq));
-    room.send_raw(OP, serde_json::to_value(op)?).with_transaction_id(&txn).await?;
+    let content = related(room, OP, serde_json::to_value(op)?).await;
+    room.send_raw(OP, content).with_transaction_id(&txn).await?;
     Ok(())
+}
+
+/// Let the event relate to the start of the room, for widgets to find it.
+async fn related(room: &Room, kind: &str, mut content: Value) -> Value {
+    let start = match room.get_state_event(StateEventType::RoomCreate, "").await {
+        Ok(Some(RawAnySyncOrStrippedState::Sync(raw))) => raw.get_field::<String>("event_id").ok().flatten(),
+        _ => None,
+    };
+    if let Some(start) = start {
+        content["m.relates_to"] = json!({ "rel_type": kind, "event_id": start });
+    }
+    content
 }
 
 /// Encrypt and upload a file such as a photo. The returned value contains the
@@ -79,7 +87,8 @@ pub async fn publish(room: &Room, inventory: &Inventory, since: Option<&EventId>
     gz.write_all(&serde_json::to_vec(inventory)?)?;
     let bytes = gz.finish()?;
     let file = upload(room, &bytes).await?;
-    let sent = room.send_raw(SNAPSHOT, json!({ "file": file, "since": since })).await?;
+    let content = related(room, SNAPSHOT, json!({ "file": file, "since": since })).await;
+    let sent = room.send_raw(SNAPSHOT, content).await?;
     room.send_state_event_raw(LATEST, "", json!({ "event_id": sent.response.event_id })).await?;
     Ok(bytes.len())
 }
@@ -417,12 +426,15 @@ impl Inventories {
         self.load(room).await
     }
 
-    pub async fn add_photo(&self, room: &Room, crate_id: &str, path: &str) -> Result<()> {
+    pub async fn add_photo(&self, room: &Room, id: &str, picture: Picture) -> Result<()> {
         self.busy(room, Some("Adding the photo…".into()));
         let result = async {
-            let (photo, thumb) = upload_picture(room, Path::new(path)).await?;
+            let (photo, thumb) = match picture {
+                Picture::Path(path) => upload_file(room, Path::new(&path)).await?,
+                Picture::Bytes(data) => upload_picture(room, data.to_vec()).await?,
+            };
             let set: [(&str, &str); _] = [("photo", &photo), ("thumb", &thumb)];
-            let id = format!("{crate_id}.p{:x}", now_ms());
+            let id = if id.contains('.') { id.to_owned() } else { format!("{id}.p{:x}", now_ms()) };
             self.change(room, vec![Change::new(id, &set)]).await
         }
         .await;
@@ -460,7 +472,7 @@ impl Inventories {
                 for name in names {
                     let inside = Path::new(&name).components().all(|p| matches!(p, Component::Normal(_)));
                     ensure!(inside, "photo {name} is outside the folder");
-                    out.push(upload_picture(&room, &folder.join(name)).await?);
+                    out.push(upload_file(&room, &folder.join(name)).await?);
                 }
                 anyhow::Ok((code, out))
             })
@@ -480,10 +492,12 @@ impl Inventories {
             changes.push(Change::new(&c.code, &[("name", &c.name), ("note", &c.description), ("place", &c.place), ("tags", &tags)]));
             for (n, i) in c.items.iter().enumerate() {
                 let set: [(&str, &str); _] = [("name", &i.name), ("qty", &i.quantity.to_string()), ("note", &i.note)];
-                changes.push(Change::new(format!("{}.{n:02}", c.code), &set));
+                let part = i.id.clone().unwrap_or_else(|| format!("{n:02}"));
+                changes.push(Change::new(format!("{}.{part}", c.code), &set));
             }
             for (n, (photo, thumb)) in photos.remove(&c.code).unwrap_or_default().iter().enumerate() {
-                changes.push(Change::new(format!("{}.p{n}", c.code), &[("photo", photo), ("thumb", thumb)]));
+                let part = c.photo_ids.get(n).cloned().unwrap_or_else(|| format!("p{n}"));
+                changes.push(Change::new(format!("{}.{part}", c.code), &[("photo", photo), ("thumb", thumb)]));
             }
         }
 
@@ -576,6 +590,8 @@ impl Inventories {
 #[derive(Deserialize)]
 #[serde(default)]
 struct ImportItem {
+    /// Name of the record within the crate. Default: its position.
+    id: Option<String>,
     name: String,
     quantity: u64,
     note: String,
@@ -583,7 +599,7 @@ struct ImportItem {
 
 impl Default for ImportItem {
     fn default() -> Self {
-        Self { name: String::new(), quantity: 1, note: String::new() }
+        Self { id: None, name: String::new(), quantity: 1, note: String::new() }
     }
 }
 
@@ -598,62 +614,29 @@ struct ImportCrate {
     items: Vec<ImportItem>,
     /// File names next to the JSON file.
     photos: Vec<String>,
+    /// Names of the photo records, in the same order. Default: their position.
+    photo_ids: Vec<String>,
+}
+
+async fn upload_file(room: &Room, path: &Path) -> Result<(String, String)> {
+    let data = tokio::fs::read(path).await.with_context(|| format!("reading {}", path.display()))?;
+    upload_picture(room, data).await.with_context(|| path.display().to_string())
 }
 
 /// Shrink, encrypt and upload a picture. Returns its address and the preview's.
-async fn upload_picture(room: &Room, path: &Path) -> Result<(String, String)> {
-    let data = tokio::fs::read(path).await.with_context(|| format!("reading {}", path.display()))?;
-    let (full, thumb) = tokio::task::spawn_blocking(move || shrink(&data)).await?.with_context(|| format!("{} is not a picture I can read", path.display()))?;
+async fn upload_picture(room: &Room, data: Vec<u8>) -> Result<(String, String)> {
+    let (full, thumb) = tokio::task::spawn_blocking(move || shrink(&data)).await?.map_err(|e| anyhow!("not a picture I can read: {e}"))?;
     let mut urls = Vec::new();
     for data in [full, thumb] {
-        urls.push(format!("{ENCRYPTED_MEDIA_PREFIX}{}", serde_json::to_string(&upload(room, &data).await?)?));
+        urls.push(format!("{ENCRYPTED_FILE}{}", serde_json::to_string(&upload(room, &data).await?)?));
     }
     let thumb = urls.pop().unwrap_or_default();
     Ok((urls.pop().unwrap_or_default(), thumb))
 }
 
-/// A photo of at most 1600 px and a preview of at most 320 px. Encoding again
-/// also drops hidden data such as where the photo was taken.
-fn shrink(data: &[u8]) -> Result<(Vec<u8>, Vec<u8>)> {
-    let mut decoder = ImageReader::new(Cursor::new(data)).with_guessed_format()?.into_decoder()?;
-    let turned = decoder.orientation()?;
-    let mut picture = DynamicImage::from_decoder(decoder)?;
-    picture.apply_orientation(turned);
-    let jpeg = |picture: DynamicImage, quality| -> Result<Vec<u8>> {
-        let mut out = Vec::new();
-        picture.into_rgb8().write_with_encoder(JpegEncoder::new_with_quality(&mut out, quality))?;
-        Ok(out)
-    };
-    let fit = |p: &DynamicImage, max: u32| -> Result<DynamicImage> {
-        let scale = f64::from(max) / f64::from(p.width().max(p.height()));
-        if scale >= 1.0 {
-            return Ok(p.clone());
-        }
-        let size = |n: u32| ((f64::from(n) * scale).round() as u32).max(1);
-        let mut small = DynamicImage::new(size(p.width()), size(p.height()), p.color());
-        Resizer::new().resize(p, &mut small, &ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Bilinear)))?;
-        Ok(small)
-    };
-    // JPEG has no transparency and eight bits per colour.
-    let full = fit(&DynamicImage::ImageRgb8(picture.into_rgb8()), 1600)?;
-    let thumb = fit(&full, 320)?;
-    Ok((jpeg(full, 82)?, jpeg(thumb, 75)?))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn pictures_are_shrunk_and_small_ones_kept() {
-        let big = DynamicImage::new_rgb8(2000, 1000);
-        let mut png = Vec::new();
-        big.write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
-        let (full, thumb) = shrink(&png).unwrap();
-        let size = |b: &[u8]| { let i = image::load_from_memory(b).unwrap(); (i.width(), i.height()) };
-        assert_eq!((size(&full), size(&thumb)), ((1600, 800), (320, 160)));
-        assert!(shrink(b"not a picture").is_err());
-    }
 
     #[test]
     fn only_real_joins_count() {

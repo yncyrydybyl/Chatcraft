@@ -110,15 +110,32 @@ pub enum Command {
     /// Load a channel's inventory; answered by [`Event::Inventory`].
     InventoryOpen { channel: ChannelId },
     /// Start an empty inventory. Turns on encryption if it is off.
-    InventoryCreate { channel: ChannelId },
-    InventoryChange { channel: ChannelId, changes: Vec<Change> },
-    /// Add a picture from local disk (native only) to a crate.
-    InventoryPhoto { channel: ChannelId, id: String, path: String },
+    InventoryCreate {
+        channel: ChannelId,
+    },
+    InventoryChange {
+        channel: ChannelId,
+        changes: Vec<Change>,
+    },
+    /// Add a picture to a crate. `id` is the crate, or already the full id of
+    /// the new photo record.
+    InventoryPhoto {
+        channel: ChannelId,
+        id: String,
+        picture: Picture,
+    },
     /// Add all crates of a JSON file on local disk (native only).
     InventoryImport { channel: ChannelId, path: String },
 
     SetDisplayName(String),
     SetPresence { presence: Presence, status: Option<String> },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Picture {
+    /// A file on local disk (native only).
+    Path(String),
+    Bytes(Arc<Vec<u8>>),
 }
 
 /// Connection / sync state shown in the UI.

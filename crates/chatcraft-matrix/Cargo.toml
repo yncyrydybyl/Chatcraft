@@ -7,7 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-chatcraft-core.workspace = true
+chatcraft-core = { workspace = true, features = ["pictures"] }
 matrix-sdk = { version = "0.20", default-features = false, features = ["e2e-encryption", "automatic-room-key-forwarding", "sqlite", "rustls-aws-lc-rs", "markdown", "bundled-sqlite", "sso-login"] }
 tokio.workspace = true
 tracing.workspace = true
@@ -17,5 +17,6 @@ serde.workspace = true
 serde_json.workspace = true
 mime = "0.3"
 flate2 = "1"
-fast_image_resize = { version = "6", features = ["image"] }
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }

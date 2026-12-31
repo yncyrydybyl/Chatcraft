@@ -113,7 +113,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;v
 <div class="steps"><div><b>Label</b>An ordinary web link, so any phone camera opens it</div><div><b>Screen</b>Web app as a widget, or a native ChatCraft view</div><div><b>Service and bot</b>In Rust, holds the database, checks rights</div><div><b>Room</b>Membership, commands, readable history</div></div>
 <div class="g2"><div><h3>Clients differ more than expected</h3>
 <table class="stack"><thead><tr><th>Client</th><th>What works</th></tr></thead><tbody>
-<tr><td><b>Element Web</b></td><td>Full widget. Its current source gives widget frames camera access and allows full screen.</td></tr>
+<tr><td><b>Element Web</b></td><td>Full widget. The inventory now runs there as a widget, tested with Element Web 1.12.38, and can be linked to a crates site in both directions.</td></tr>
 <tr><td><b>Element X</b></td><td>No widgets as of October 2026. Bot commands work, and labels and bot links open the same web app in the browser.</td></tr>
 <tr><td><b>ChatCraft</b></td><td>It is pure egui with no web view, so a web widget cannot run inside it. It now has its own inventory screen, plus <code>/inventory</code> and <code>/move</code>. Camera scanning is still missing.</td></tr></tbody></table></div>
 <div><h3>Keep the inventory out of room state</h3>

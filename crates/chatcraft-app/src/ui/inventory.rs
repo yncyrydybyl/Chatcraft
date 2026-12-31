@@ -7,7 +7,7 @@ use std::{
 };
 
 use chatcraft_core::{
-    Command,
+    Command, Picture,
     inventory::{Change, Index, Inventory, InventoryState},
 };
 use egui::{
@@ -124,6 +124,24 @@ impl View {
     }
 }
 
+/// While the Matrix client around this page has not said anything yet.
+pub fn connecting(app: &mut ChatApp, ui: &mut Ui) {
+    let p = app.palette;
+    egui::CentralPanel::no_frame().frame(Frame::new().fill(p.chat).inner_margin(24)).show(ui, |ui| {
+        ui.vertical_centered(|ui| {
+            ui.add_space(ui.available_height() / 4.0);
+            ui.label(RichText::new("📦").size(48.0).color(p.strong));
+            match &app.store.login_error {
+                Some(e) => ui.label(RichText::new(e).color(p.strong)),
+                None => {
+                    ui.spinner();
+                    ui.label(RichText::new("Allow the permissions your Matrix client asks for. The inventory opens after that.").color(p.muted))
+                }
+            };
+        });
+    });
+}
+
 pub fn show(app: &mut ChatApp, ui: &mut Ui) {
     // Taken out so that drawing may use the app and the view side by side.
     let mut view = std::mem::take(&mut app.inventory);
@@ -148,11 +166,12 @@ pub fn show(app: &mut ChatApp, ui: &mut Ui) {
 fn without_inventory(app: &mut ChatApp, ui: &mut Ui, channel: &str, state: Option<InventoryState>, open: &mut bool) {
     let p = app.palette;
     let name = app.store.channels.get(channel).map(|c| c.name.clone()).unwrap_or_default();
-    if ui.input(|i| i.key_pressed(Key::Escape)) {
+    let alone = app.backend_kind == BackendKind::Widget;
+    if !alone && ui.input(|i| i.key_pressed(Key::Escape)) {
         *open = false;
     }
     Frame::new().inner_margin(16).show(ui, |ui| {
-        if ui.button("← Chat").clicked() {
+        if !alone && ui.button("← Chat").clicked() {
             *open = false;
         }
         ui.vertical_centered(|ui| {
@@ -214,9 +233,18 @@ impl Screen<'_> {
         self.app.send(Command::InventoryChange { channel: self.channel.to_owned(), changes });
     }
 
-    /// Files can only be read from disk where the real backend runs.
+    /// Files can only be read from disk where the native backend runs.
     fn files(&self) -> bool {
         self.keeper && self.app.backend_kind == BackendKind::Matrix
+    }
+
+    fn may_add_photos(&self) -> bool {
+        self.files() || self.keeper && self.alone()
+    }
+
+    /// As a widget, there is no chat to go back to.
+    fn alone(&self) -> bool {
+        self.app.backend_kind == BackendKind::Widget
     }
 
     fn show(&mut self, ui: &mut Ui, warning: Option<String>, open: &mut bool) {
@@ -268,7 +296,7 @@ impl Screen<'_> {
                 self.view.select(None);
             } else if !self.view.query.is_empty() {
                 self.view.query.clear();
-            } else {
+            } else if !self.alone() {
                 *open = false;
             }
         }
@@ -291,7 +319,7 @@ impl Screen<'_> {
     fn header(&mut self, ui: &mut Ui, warning: Option<String>, open: &mut bool) {
         let p = self.app.palette;
         ui.horizontal(|ui| {
-            if ui.button("← Chat").clicked() {
+            if !self.alone() && ui.button("← Chat").clicked() {
                 *open = false;
             }
             let name = self.app.store.channels.get(self.channel).map(|c| c.name.as_str()).unwrap_or_default();
@@ -668,7 +696,7 @@ impl Screen<'_> {
 
     fn photos(&mut self, ui: &mut Ui, id: &str, photos: &[String]) {
         let p = self.app.palette;
-        if photos.is_empty() && !self.files() {
+        if photos.is_empty() && !self.may_add_photos() {
             return;
         }
         ui.horizontal_wrapped(|ui| {
@@ -680,8 +708,16 @@ impl Screen<'_> {
                     self.view.photo = Some((self.get(photo, "photo").to_owned(), photo.clone()));
                 }
             }
-            if self.files() && self.view.photo_path.is_none() && ui.button("+ Photo").on_hover_text("Or drop a picture onto the window").clicked() {
-                self.view.photo_path = Some(String::new());
+            if self.may_add_photos()
+                && self.view.photo_path.is_none()
+                && ui.button("+ Photo").on_hover_text("Or drop a picture onto the window").clicked()
+            {
+                #[cfg(target_arch = "wasm32")]
+                pick_photos(id, self.app.picked_photos.clone(), ui.ctx().clone());
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    self.view.photo_path = Some(String::new());
+                }
             }
         });
         if let Some(mut path) = self.view.photo_path.take() {
@@ -692,7 +728,7 @@ impl Screen<'_> {
                     field.request_focus();
                 }
                 if ui.add_enabled_ui(!path.trim().is_empty(), |ui| primary(ui, &p, "Add photo")).inner.clicked() {
-                    self.add_photo(id, path.trim());
+                    self.add_photo(id, Picture::Path(path.trim().to_owned()));
                     keep = false;
                 }
                 keep &= !ui.button("Cancel").clicked();
@@ -704,18 +740,34 @@ impl Screen<'_> {
         ui.add_space(14.0);
     }
 
-    fn add_photo(&mut self, id: &str, path: &str) {
-        self.app.send(Command::InventoryPhoto { channel: self.channel.to_owned(), id: id.to_owned(), path: path.to_owned() });
+    fn add_photo(&mut self, id: &str, picture: Picture) {
+        self.app.send(Command::InventoryPhoto { channel: self.channel.to_owned(), id: id.to_owned(), picture });
     }
 
+    /// Pictures dropped onto the window or picked in the browser.
     fn dropped_photos(&mut self, ui: &Ui) {
+        let picked = self.app.picked_photos.take();
+        for (id, data) in picked {
+            self.add_photo(&id, Picture::Bytes(Arc::new(data)));
+        }
         let dropped = ui.input(|i| i.raw.dropped_files.clone());
         for file in dropped {
-            let path = file.path().display().to_string();
-            match self.view.selected.clone() {
-                Some(id) if self.files() && !path.is_empty() => self.add_photo(&id, &path),
-                _ => self.app.toast(true, "Open a crate you may edit, then drop the picture again."),
+            let Some(id) = self.view.selected.clone().filter(|_| self.may_add_photos()) else {
+                self.app.toast(true, "Open a crate you may edit, then drop the picture again.");
+                return;
+            };
+            #[cfg(target_arch = "wasm32")]
+            {
+                let (picked, ctx) = (self.app.picked_photos.clone(), ui.ctx().clone());
+                wasm_bindgen_futures::spawn_local(async move {
+                    if let Ok(data) = file.bytes_async().await {
+                        picked.borrow_mut().push((id, data));
+                        ctx.request_repaint();
+                    }
+                });
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            self.add_photo(&id, Picture::Path(file.path().display().to_string()));
         }
     }
 
@@ -788,18 +840,9 @@ impl Screen<'_> {
     }
 
     fn new_crate(&mut self) {
-        // Four hexadecimal digits, like the labels at c-base.
-        let mut n = now_ms();
-        let id = loop {
-            n = n.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
-            let id = format!("{:04X}", (n >> 40) & 0xffff);
-            if !self.inventory.knows(&id) {
-                break id;
-            }
-            if self.inventory.len() > 60_000 {
-                self.app.toast(true, "There are no free crate numbers left");
-                return;
-            }
+        let Some(id) = self.inventory.next_number() else {
+            self.app.toast(true, "There are no free crate numbers left");
+            return;
         };
         self.change(vec![Change::new(id.clone(), &[("name", "New crate")])]);
         self.view.query.clear();
@@ -835,6 +878,34 @@ impl Screen<'_> {
             }
         });
     }
+}
+
+/// Let the person choose pictures; on a phone also from the camera.
+#[cfg(target_arch = "wasm32")]
+fn pick_photos(id: &str, picked: std::rc::Rc<std::cell::RefCell<Vec<(String, Vec<u8>)>>>, ctx: egui::Context) {
+    use eframe::wasm_bindgen::{JsCast as _, closure::Closure};
+    let document = web_sys::window().and_then(|w| w.document());
+    let Some(input) = document.and_then(|d| d.create_element("input").ok()?.dyn_into::<web_sys::HtmlInputElement>().ok()) else {
+        return;
+    };
+    input.set_type("file");
+    input.set_accept("image/*");
+    input.set_multiple(true);
+    let (id, field) = (id.to_owned(), input.clone());
+    let chosen = Closure::once_into_js(move || {
+        let files = field.files();
+        for file in (0..files.as_ref().map_or(0, |f| f.length())).filter_map(|n| files.as_ref()?.get(n)) {
+            let (id, picked, ctx) = (id.clone(), picked.clone(), ctx.clone());
+            wasm_bindgen_futures::spawn_local(async move {
+                if let Ok(data) = wasm_bindgen_futures::JsFuture::from(file.array_buffer()).await {
+                    picked.borrow_mut().push((id, js_sys::Uint8Array::new(&data).to_vec()));
+                    ctx.request_repaint();
+                }
+            });
+        }
+    });
+    input.set_onchange(Some(chosen.unchecked_ref()));
+    input.click();
 }
 
 /// Returns the field for the name.

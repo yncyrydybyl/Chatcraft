@@ -6,6 +6,7 @@
 //! * [`markdown`] – chat-flavoured Markdown to styled spans.
 //! * [`slash`] – `/commands` typed in the composer.
 //! * [`inventory`] – boxes and items kept in an encrypted room.
+//! * `picture` – makes photos small enough to share (feature `pictures`).
 //! * [`demo`] – an offline backend with a simulated community.
 
 pub mod demo;
@@ -13,10 +14,12 @@ pub mod emoji;
 pub mod inventory;
 pub mod markdown;
 pub mod model;
+#[cfg(feature = "pictures")]
+pub mod picture;
 pub mod protocol;
 pub mod slash;
 pub mod store;
 
 pub use model::*;
-pub use protocol::{BackendHandle, BackendPort, Command, Emitter, Event, Outgoing, SyncStatus};
+pub use protocol::{BackendHandle, BackendPort, Command, Emitter, Event, Outgoing, Picture, SyncStatus};
 pub use store::{HOME, MediaState, Store};

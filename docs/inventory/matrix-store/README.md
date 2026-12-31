@@ -60,6 +60,10 @@ Where ChatCraft differs from the design above:
 - Loading asks for the snapshot and the newest changes at the same time.
 - The snapshot is not cached, so opening an inventory needs a connection.
 
+- Changes and snapshots refer to the event that created the room. An Element widget cannot read a room's older history, but it can ask for everything that refers to an event.
+
+The same screen runs in Element as a widget (`chatcraft-widget`), and `chatcraft-bridge` links a room to a crates site. Both use the format above, so all of them share one inventory. See [integrations/django-crates](../../../integrations/django-crates/README.md).
+
 Not built: scanning and printing QR labels, sharing outside the channel, export, recovery when every device lost its keys.
 
 ## Data structure

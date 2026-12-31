@@ -30,6 +30,22 @@ fn field_number(name: &str) -> Option<u8> {
     FIELDS.iter().position(|(n, _)| *n == name).map(|n| n as u8)
 }
 
+/// Types of the Matrix events that carry an inventory. Changes and snapshots
+/// also relate to the room's `m.room.create` event, with their own type as the
+/// kind of relation: a widget can list relations, but not the history.
+pub mod events {
+    pub const OP: &str = "org.chatcraft.inventory.op";
+    pub const SNAPSHOT: &str = "org.chatcraft.inventory.snapshot";
+    /// State event with the id of the newest snapshot.
+    pub const LATEST: &str = "org.chatcraft.inventory.latest";
+    /// Sent by a device without the key: "please write a snapshot I can read".
+    pub const NEED: &str = "org.chatcraft.inventory.need";
+    /// Prefix of the address of an encrypted file; its `file` JSON follows.
+    pub const ENCRYPTED_FILE: &str = "mxc-encrypted:";
+    /// Write a new snapshot after this many events, so opening stays quick.
+    pub const SNAPSHOT_AFTER: usize = 300;
+}
+
 /// Level from which someone may change everything and write snapshots.
 pub const KEEPER: i64 = 50;
 
@@ -222,6 +238,26 @@ impl Inventory {
     /// Whether a crate number was ever used, even if deleted since.
     pub fn knows(&self, id: &str) -> bool {
         self.crates.contains_key(id)
+    }
+
+    /// The next crate number: four hexadecimal digits, counting up as on the
+    /// labels at c-base. Free lower numbers are used once the end is reached.
+    pub fn next_number(&self) -> Option<String> {
+        let used = |id: &String| (id.len() == 4).then(|| u16::from_str_radix(id, 16).ok()).flatten();
+        let last = self.crates.keys().filter_map(used).max().unwrap_or(0);
+        let mut free = (last..=u16::MAX).chain(1..last).map(|n| format!("{n:04X}"));
+        free.find(|id| id != "0000" && !self.knows(id))
+    }
+
+    /// Everything known of all crates: record, field and value. Deleted
+    /// records are included, with the field `deleted` set.
+    pub fn fields(&self) -> impl Iterator<Item = (String, &'static str, &str)> {
+        self.crates.iter().flat_map(|(id, parts)| {
+            parts.iter().flat_map(move |(part, record)| {
+                let id = if part.is_empty() { id.clone() } else { format!("{id}.{part}") };
+                record.iter().map(move |c| (id.clone(), FIELDS[usize::from(c.field)].0, c.value.as_str()))
+            })
+        })
     }
 
     /// Authors with a change still missing.
@@ -512,6 +548,14 @@ mod tests {
         assert!(ix.search_words("hall vga").is_empty());
         assert_eq!((ix.crates()[0].items.len(), ix.crates()[0].photos.len()), (1, 1));
         assert_eq!(inv.changed("0001", "place"), Some(("@a:x", 1)));
+    }
+
+    #[test]
+    fn numbers_count_up_and_then_fill_gaps() {
+        let named = |id: &str, seq| op("a", seq, seq, id, &[("name", "x")]);
+        assert_eq!(all(&[]).next_number().as_deref(), Some("0001"));
+        assert_eq!(all(&[named("00FF", 1), named("cable", 2)]).next_number().as_deref(), Some("0100"));
+        assert_eq!(all(&[named("FFFF", 1), named("0001", 2)]).next_number().as_deref(), Some("0002"));
     }
 
     #[test]
