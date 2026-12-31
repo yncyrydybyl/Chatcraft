@@ -745,7 +745,6 @@ fn demo_crates(now: Timestamp) -> Inventory {
         }
         for (i, thing) in things.into_iter().enumerate() {
             put(format!("{id}.{i:02}"), &[
-                ("crate", &id),
                 ("name", thing),
                 ("qty", &(pick(12) + 1).to_string()),
                 ("note", NOTES[pick(NOTES.len())]),

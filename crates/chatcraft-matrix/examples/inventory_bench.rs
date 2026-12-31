@@ -102,10 +102,10 @@ async fn main() -> Result<()> {
         put(&mut inventory, &code, set(&[("name", s(&c["name"])), ("note", s(&c["description"])), ("place", s(&c["place"])), ("tags", tags.join("\n"))]));
         for (n, p) in photos[&code].0.iter().enumerate() {
             let field = if p["thumb"] == true { "thumb" } else { "photo" };
-            put(&mut inventory, &format!("{code}.p{n}"), set(&[("crate", code.clone()), (field, p["file"].to_string())]));
+            put(&mut inventory, &format!("{code}.p{n}"), set(&[(field, p["file"].to_string())]));
         }
         for (n, i) in c["items"].as_array().context("items")?.iter().enumerate() {
-            put(&mut inventory, &format!("{code}.{n}"), set(&[("crate", code.clone()), ("name", s(&i["name"])), ("note", s(&i["note"])), ("qty", i["quantity"].to_string())]));
+            put(&mut inventory, &format!("{code}.{n}"), set(&[("name", s(&i["name"])), ("note", s(&i["note"])), ("qty", i["quantity"].to_string())]));
         }
     }
     let t = Instant::now();
@@ -137,7 +137,7 @@ async fn main() -> Result<()> {
         }
     };
     out["bob_caught_up_ms"] = json!(ms(t));
-    ensure!(seen.len() == crates.len() * 25, "bob has {} records", seen.len());
+    ensure!(seen.len() == crates.len(), "bob has {} crates", seen.len());
     let t = Instant::now();
     inv::open(&room_b).await?;
     out["open_again_ms"] = json!(ms(t));

@@ -57,6 +57,31 @@ Where ChatCraft differs from the design above:
 - A snapshot names the newest event it contains, and readers go back to that event. Changes sent while a snapshot is written are therefore not lost.
 - A new snapshot is written after 300 events, after someone joins, or when a device asks because it has no key. This needs a keeper whose app has the inventory open, or who opens it later. Nothing is rewritten when a member leaves; they keep what they had.
 - Unsent changes are kept on the device and sent when the inventory is next opened or the connection returns.
+- Loading asks for the snapshot and the newest changes at the same time.
 - The snapshot is not cached, so opening an inventory needs a connection.
 
 Not built: scanning and printing QR labels, sharing outside the channel, export, recovery when every device lost its keys.
+
+## Data structure
+
+```text
+Inventory   crate number  -> Crate          "0001"
+Crate       part          -> Record         "" is the crate, "07" an item or photo
+Record      a few fields  -> value, time, author
+```
+
+An item or photo is named after its crate ("0001.07"), so no field links them. Crates are shared between copies and only the one that changes is copied and indexed again. A snapshot names each author once and writes fields as numbers.
+
+`cargo run --release -p chatcraft-core --example inventory_speed [crates]` times this without network or encryption. Each crate has 20 items and 2 photos. "Before" is one flat map of records with the index rebuilt after each change.
+
+| | 500 crates, before | now | 5,000 crates, before | now |
+|---|---|---|---|---|
+| Take in one change | 29.6 ms | 0.08 ms | 325 ms | 1.2 ms |
+| Merge two copies | 17 ms | 0.06 ms | 255 ms | 0.8 ms |
+| Load | 19 ms | 7 ms | 198 ms | 92 ms |
+| Build the whole index | 12 ms | 3 ms | 163 ms | 40 ms |
+| Search | 0.02 ms | 0.02 ms | 0.3 ms | 0.4 ms |
+
+Search reads all text. A word index would not be noticeable at this size, and would have to be kept up to date. By extrapolation, 100,000 crates would take about 10 ms.
+
+Not changed: snapshots of the first version (before this structure) are refused with a message; there is no conversion, because it was never released.

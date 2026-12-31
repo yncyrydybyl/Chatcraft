@@ -88,7 +88,7 @@ impl View {
     /// Bring index and result list up to date if something changed.
     fn refresh(&mut self, inventory: &Arc<Inventory>) {
         if !self.built_from.as_ref().is_some_and(|b| Arc::ptr_eq(b, inventory)) {
-            self.index = inventory.index();
+            self.index.update(inventory);
             self.built_from = Some(inventory.clone());
             self.rows_for = None;
             let mut places: BTreeMap<&str, usize> = BTreeMap::new();
@@ -778,7 +778,7 @@ impl Screen<'_> {
                     let qty = if form.qty.trim().is_empty() { "1" } else { form.qty.trim() };
                     // Two people may add an item at once, so the id says who.
                     let who = self.app.store.device_id.clone();
-                    let set = [("crate", id), ("name", form.name.trim()), ("qty", qty), ("note", form.note.trim())];
+                    let set = [("name", form.name.trim()), ("qty", qty), ("note", form.note.trim())];
                     self.change(vec![Change::new(format!("{id}.{:x}-{who}", now_ms()), &set)]);
                     form = ItemForm::default();
                 }

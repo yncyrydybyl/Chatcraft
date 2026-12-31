@@ -11,8 +11,8 @@ Measured 30 December 2026 on a 4-core cloud machine. Everything ran on that one 
 | Step | Django (crates) | ChatCraft + Matrix |
 |---|---|---|
 | One search | 214 to 727 ms | about 0.01 to 0.03 ms, on the device |
-| Open the inventory the first time | 34 ms (one page of 50) | 57 ms (everything: 740 KB) |
-| Build the search index | not needed | 10 ms |
+| Open the inventory the first time | 34 ms (one page of 50) | 50 to 150 ms (everything: 640 KB) |
+| Build the search index | not needed | 4 ms |
 | Previews for 50 crates | 126 ms (98 images) | 306 ms first time, 15 ms after |
 | One full photo | 3 ms | 10 ms |
 | Upload all photos | not compared | 4.1 s |
@@ -26,7 +26,7 @@ The query joins items, tags and members in one step and removes duplicates after
 
 ## Limits
 
-- Real phones and real internet will be slower. At 10 Mbit/s the 740 KB alone take about 0.6 s.
+- Real phones and real internet will be slower. At 10 Mbit/s the 640 KB alone take about 0.5 s.
 - Measured before the ChatCraft screen existed. The screen is described in [the store](../matrix-store/README.md#status).
 - Not tested: lost keys, very long change logs, malicious members. Members who join later are covered by the `inventory_e2e` example.
 

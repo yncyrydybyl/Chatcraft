@@ -20,9 +20,10 @@ use chatcraft_core::{
     inventory::{Change, Inventory, InventoryState, KEEPER, Op},
     protocol::{Emitter, Event},
 };
+use fast_image_resize::{FilterType, ResizeAlg, ResizeOptions, Resizer};
 use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 use futures_util::{StreamExt, TryStreamExt, future::BoxFuture, stream};
-use image::{DynamicImage, ImageDecoder, ImageReader, codecs::jpeg::JpegEncoder, imageops::FilterType};
+use image::{DynamicImage, ImageDecoder, ImageReader, codecs::jpeg::JpegEncoder};
 use matrix_sdk::{
     Room,
     media::{MediaFormat, MediaRequestParameters},
@@ -117,7 +118,14 @@ pub async fn open(room: &Room) -> Result<Option<Opened>> {
     let pointer: Value = serde_json::from_str(pointer.into_content().json().get())?;
     let snapshot: OwnedEventId = pointer["event_id"].as_str().context("bad snapshot pointer")?.try_into()?;
 
-    let event = room.event(&snapshot, None).await?;
+    let page = |from| {
+        let mut options = MessagesOptions::backward();
+        options.from = from;
+        options.limit = UInt::from(100u32);
+        room.messages(options)
+    };
+    // Both are always needed, so ask for them at the same time.
+    let (event, mut page_now) = tokio::try_join!(room.event(&snapshot, None), page(None))?;
     // The server could insert unencrypted events under anyone's name.
     ensure!(event.encryption_info().is_some(), NoKey);
     let event: Value = event.raw().deserialize_as_unchecked()?;
@@ -136,14 +144,10 @@ pub async fn open(room: &Room) -> Result<Option<Opened>> {
     let mut inventory: Inventory = serde_json::from_slice(&plain)?;
 
     let me = room.own_user_id().as_str();
-    let (mut from, mut newest) = (None, None);
+    let mut newest = None;
     let (mut events, mut unreadable, mut joined, mut before_snapshot) = (0, 0, false, false);
     'pages: loop {
-        let mut options = MessagesOptions::backward();
-        options.from = from;
-        options.limit = UInt::from(100u32);
-        let page = room.messages(options).await?;
-        for event in &page.chunk {
+        for event in &page_now.chunk {
             let id = event.event_id();
             if newest.is_none() {
                 newest = id.map(ToOwned::to_owned);
@@ -165,12 +169,12 @@ pub async fn open(room: &Room) -> Result<Option<Opened>> {
                 apply(room, &mut inventory, &event).await?;
             }
         }
-        from = page.end;
-        if from.is_none() {
+        let Some(from) = page_now.end else {
             // The rest of the history is not visible to this user.
             unreadable += 1;
             break;
-        }
+        };
+        page_now = page(Some(from)).await?;
     }
     // A reader of the next snapshot must still see what was unreadable here.
     let since = newest.filter(|_| unreadable == 0).unwrap_or(back_to);
@@ -417,7 +421,7 @@ impl Inventories {
         self.busy(room, Some("Adding the photo…".into()));
         let result = async {
             let (photo, thumb) = upload_picture(room, Path::new(path)).await?;
-            let set = [("crate", crate_id), ("photo", &photo), ("thumb", &thumb)];
+            let set: [(&str, &str); _] = [("photo", &photo), ("thumb", &thumb)];
             let id = format!("{crate_id}.p{:x}", now_ms());
             self.change(room, vec![Change::new(id, &set)]).await
         }
@@ -441,7 +445,7 @@ impl Inventories {
         self.load(room).await?;
         let have = entry.live.lock().await.as_ref().context("this channel has no inventory yet")?.inventory.clone();
         let total = crates.len();
-        let crates: Vec<_> = crates.into_iter().filter(|c| !c.code.is_empty() && !have.knows(&c.code)).collect();
+        let crates: Vec<_> = crates.into_iter().filter(|c| !c.code.is_empty() && !c.code.contains('.') && !have.knows(&c.code)).collect();
 
         let folder = path.parent().unwrap_or(Path::new("."));
         let mut done = 0;
@@ -475,11 +479,11 @@ impl Inventories {
             let tags = c.tags.join("\n");
             changes.push(Change::new(&c.code, &[("name", &c.name), ("note", &c.description), ("place", &c.place), ("tags", &tags)]));
             for (n, i) in c.items.iter().enumerate() {
-                let set = [("crate", &*c.code), ("name", &i.name), ("qty", &i.quantity.to_string()), ("note", &i.note)];
+                let set: [(&str, &str); _] = [("name", &i.name), ("qty", &i.quantity.to_string()), ("note", &i.note)];
                 changes.push(Change::new(format!("{}.{n:02}", c.code), &set));
             }
             for (n, (photo, thumb)) in photos.remove(&c.code).unwrap_or_default().iter().enumerate() {
-                changes.push(Change::new(format!("{}.p{n}", c.code), &[("crate", &c.code), ("photo", photo), ("thumb", thumb)]));
+                changes.push(Change::new(format!("{}.p{n}", c.code), &[("photo", photo), ("thumb", thumb)]));
             }
         }
 
@@ -620,9 +624,19 @@ fn shrink(data: &[u8]) -> Result<(Vec<u8>, Vec<u8>)> {
         picture.into_rgb8().write_with_encoder(JpegEncoder::new_with_quality(&mut out, quality))?;
         Ok(out)
     };
-    let fit = |p: &DynamicImage, max: u32| if p.width().max(p.height()) > max { p.resize(max, max, FilterType::Triangle) } else { p.clone() };
-    let full = fit(&picture, 1600);
-    let thumb = fit(&full, 320);
+    let fit = |p: &DynamicImage, max: u32| -> Result<DynamicImage> {
+        let scale = f64::from(max) / f64::from(p.width().max(p.height()));
+        if scale >= 1.0 {
+            return Ok(p.clone());
+        }
+        let size = |n: u32| ((f64::from(n) * scale).round() as u32).max(1);
+        let mut small = DynamicImage::new(size(p.width()), size(p.height()), p.color());
+        Resizer::new().resize(p, &mut small, &ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Bilinear)))?;
+        Ok(small)
+    };
+    // JPEG has no transparency and eight bits per colour.
+    let full = fit(&DynamicImage::ImageRgb8(picture.into_rgb8()), 1600)?;
+    let thumb = fit(&full, 320)?;
     Ok((jpeg(full, 82)?, jpeg(thumb, 75)?))
 }
 
